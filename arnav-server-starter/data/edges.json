@@ -1,0 +1,6 @@
+[
+  {"from": 1,  "to": 2,  "type": "corridor"},
+  {"from": 2,  "to": 3,  "type": "corridor"},
+  {"from": 45, "to": 47, "type": "corridor"},
+  {"from": 45, "to": 48, "type": "corridor"}
+]

@@ -1,0 +1,4 @@
+# @아이디를 실제 GitHub 아이디로 교체
+server/   @D-GITHUB-ID
+data/     @C-GITHUB-ID
+tools/    @C-GITHUB-ID
