@@ -1,2 +1,3 @@
-name,professor,room,day,start,end
-선형대수,백경준,센B112,화,12:00,13:30
+name,professor,room,day,start,end,section,dept
+선형대수,백경준,센B112,화,12:00,13:30,001,컴퓨터공학과
+선형대수,박태순,센604호,목,10:00,11:30,002,컴퓨터공학과

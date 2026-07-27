@@ -73,7 +73,8 @@ def main():
             errors.append(f"course {row['name']}: '{row['room']}' POI 없음")
             continue
         courses.append({"name": row["name"], "professor": row["professor"], "poi_id": poi["id"],
-                        "day": row["day"], "start": row["start"], "end": row["end"]})
+                        "day": row["day"], "start": row["start"], "end": row["end"],
+                        "section": row.get("section", ""), "dept": row.get("dept", "")})
     if errors:
         sys.exit("참조 오류 — 수정 후 재실행:\n  " + "\n  ".join(errors))
 

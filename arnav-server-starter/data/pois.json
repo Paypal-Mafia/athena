@@ -1,5 +1,6 @@
 [
   {"id": "PB112", "name": "센B112",    "type": "강의실", "floor": 1, "approach_node_id": 3,  "aliases": ["B112", "비112"]},
   {"id": "P604",  "name": "센604호",   "type": "연구실", "floor": 6, "approach_node_id": 47, "aliases": ["604", "센604"]},
-  {"id": "P6T",   "name": "6층 화장실", "type": "화장실", "floor": 6, "approach_node_id": 48, "aliases": []}
+  {"id": "P6T",   "name": "6층 화장실", "type": "화장실", "floor": 6, "approach_node_id": 48, "aliases": []},
+  {"id": "P6T2",  "name": "6층 화장실(별관)", "type": "화장실", "floor": 6, "approach_node_id": 50, "aliases": []}
 ]

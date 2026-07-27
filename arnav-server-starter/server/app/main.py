@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
+
+load_dotenv()  # GEMINI_API_KEY 등 .env를 os.environ으로 — 아래 라우터/서비스 import보다 먼저 실행돼야 함
 
 from .data_loader import DataStore
 from .routers import data, query

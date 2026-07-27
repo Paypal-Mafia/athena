@@ -1,4 +1,4 @@
-"""의도 -> 응답 조립. LLM NLU와 룰 폴백이 공유하는 유일한 로직 (unified-tech-doc §7 계약)."""
+"""의도 -> 응답 조립. LLM NLU와 룰 매칭이 공유하는 유일한 로직 (unified-tech-doc §7 계약)."""
 
 
 def _dest(intent, store, poi, speech):
@@ -29,13 +29,40 @@ def find_professor_office(store, name, **_):
                  f"{name} 교수님 연구실은 {poi['floor']}층 {poi['name']}입니다. 안내를 시작할게요.")
 
 
-def find_class(store, course, time=None, **_):
-    for c in store.courses:
-        if c["name"] == course:
-            poi = store.pois[c["poi_id"]]
-            return _dest("find_class", store, poi,
-                         f"{course} 수업은 {c['day']} {c['start']}에 {poi['name']}에서 합니다. 안내를 시작할게요.")
-    return unknown(f"'{course}' 강의를 찾지 못했어요.")
+def find_class(store, course, professor=None, section=None, time=None, current_node=None, **_):
+    # 같은 강의명을 여러 교수/분반이 개설할 수 있어 course만으론 특정이 안 될 수 있다.
+    # 주어진 슬롯(professor/section/time)으로만 순서대로 좁히고, 그래도 여러 개면 사용자에게 되묻는다.
+    matches = [c for c in store.courses if c["name"] == course]
+    if professor:
+        matches = [c for c in matches if c["professor"] == professor]
+    if section:
+        matches = [c for c in matches if c.get("section") == section]
+    if time:
+        matches = [c for c in matches if time in (c["start"], c["day"])]
+
+    if not matches:
+        return unknown(f"'{course}' 강의를 찾지 못했어요.")
+
+    if len(matches) > 1:
+        return clarify_class(store, course, matches)
+
+    c = matches[0]
+    poi = store.pois[c["poi_id"]]
+    return _dest("find_class", store, poi,
+                 f"{course} 수업은 {c['day']} {c['start']}에 {poi['name']}에서 합니다. 안내를 시작할게요.")
+
+
+def clarify_class(store, course, matches):
+    candidates = []
+    for c in matches:
+        poi = store.pois[c["poi_id"]]
+        candidates.append({
+            "poi_id": poi["id"], "name": poi["name"], "approach_node_id": poi["approach_node_id"],
+            "floor": poi["floor"], "professor": c["professor"], "section": c.get("section"),
+            "dept": c.get("dept"), "day": c["day"], "start": c["start"], "end": c["end"],
+        })
+    return {"intent": "clarify", "course": course, "candidates": candidates,
+            "speech": f"'{course}' 강의가 여러 개예요. 교수님 성함이나 분반을 말씀해주시겠어요?"}
 
 
 def find_nearest_facility(store, type, current_node=None, **_):

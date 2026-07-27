@@ -1,6 +1,11 @@
 [
   {"from": 1,  "to": 2,  "type": "corridor"},
   {"from": 2,  "to": 3,  "type": "corridor"},
+  {"from": 2,  "to": 4,  "type": "corridor"},
+  {"from": 4,  "to": 46, "type": "elevator"},
+  {"from": 45, "to": 46, "type": "corridor"},
   {"from": 45, "to": 47, "type": "corridor"},
-  {"from": 45, "to": 48, "type": "corridor"}
+  {"from": 45, "to": 48, "type": "corridor"},
+  {"from": 45, "to": 49, "type": "corridor"},
+  {"from": 49, "to": 50, "type": "corridor"}
 ]

@@ -1,3 +1,6 @@
 [
-  {"name": "선형대수", "professor": "백경준", "poi_id": "PB112", "day": "화", "start": "12:00", "end": "13:30"}
+  {"name": "선형대수", "professor": "백경준", "poi_id": "PB112", "day": "화", "start": "12:00", "end": "13:30",
+   "section": "001", "dept": "컴퓨터공학과"},
+  {"name": "선형대수", "professor": "박태순", "poi_id": "P604", "day": "목", "start": "10:00", "end": "11:30",
+   "section": "002", "dept": "컴퓨터공학과"}
 ]

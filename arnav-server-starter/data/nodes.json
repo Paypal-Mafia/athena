@@ -1,8 +1,12 @@
 [
-  {"id": 1,  "floor": 1, "x": 0.0,  "y": 0.0, "z": 0.0,  "kind": "corridor", "facing_yaw": null,  "portal_id": null, "confidence": 1.0},
-  {"id": 2,  "floor": 1, "x": 8.0,  "y": 0.0, "z": 0.0,  "kind": "corridor", "facing_yaw": null,  "portal_id": null, "confidence": 1.0},
-  {"id": 3,  "floor": 1, "x": 8.0,  "y": 0.0, "z": 2.0,  "kind": "approach", "facing_yaw": 90.0,  "portal_id": null, "confidence": 0.9},
-  {"id": 45, "floor": 6, "x": 10.0, "y": 0.0, "z": 5.0,  "kind": "corridor", "facing_yaw": null,  "portal_id": null, "confidence": 1.0},
-  {"id": 47, "floor": 6, "x": 18.2, "y": 0.0, "z": 7.1,  "kind": "approach", "facing_yaw": 92.5,  "portal_id": null, "confidence": 0.87},
-  {"id": 48, "floor": 6, "x": 4.0,  "y": 0.0, "z": 5.5,  "kind": "approach", "facing_yaw": 180.0, "portal_id": null, "confidence": 0.9}
+  {"id": 1,  "floor": 1, "x": 0.0,  "y": 0.0, "z": 0.0,  "kind": "corridor", "facing_yaw": null,  "portal_id": null,   "confidence": 1.0},
+  {"id": 2,  "floor": 1, "x": 8.0,  "y": 0.0, "z": 0.0,  "kind": "corridor", "facing_yaw": null,  "portal_id": null,   "confidence": 1.0},
+  {"id": 3,  "floor": 1, "x": 8.0,  "y": 0.0, "z": 2.0,  "kind": "approach", "facing_yaw": 90.0,  "portal_id": null,   "confidence": 0.9},
+  {"id": 4,  "floor": 1, "x": 8.0,  "y": 0.0, "z": 1.0,  "kind": "portal",   "facing_yaw": 0.0,   "portal_id": "ELEV_A", "confidence": 0.9},
+  {"id": 45, "floor": 6, "x": 10.0, "y": 0.0, "z": 5.0,  "kind": "corridor", "facing_yaw": null,  "portal_id": null,   "confidence": 1.0},
+  {"id": 46, "floor": 6, "x": 10.0, "y": 0.0, "z": 6.0,  "kind": "portal",   "facing_yaw": 0.0,   "portal_id": "ELEV_A", "confidence": 0.9},
+  {"id": 47, "floor": 6, "x": 18.2, "y": 0.0, "z": 7.1,  "kind": "approach", "facing_yaw": 92.5,  "portal_id": null,   "confidence": 0.87},
+  {"id": 48, "floor": 6, "x": 4.0,  "y": 0.0, "z": 5.5,  "kind": "approach", "facing_yaw": 180.0, "portal_id": null,   "confidence": 0.9},
+  {"id": 49, "floor": 6, "x": 20.0, "y": 0.0, "z": 5.5,  "kind": "corridor", "facing_yaw": null,  "portal_id": null,   "confidence": 1.0},
+  {"id": 50, "floor": 6, "x": 25.0, "y": 0.0, "z": 8.0,  "kind": "approach", "facing_yaw": 270.0, "portal_id": null,   "confidence": 0.9}
 ]
