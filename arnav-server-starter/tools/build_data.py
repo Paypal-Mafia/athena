@@ -84,13 +84,17 @@ def main():
         print("경고: 병합된 쌍이 0건 - 존 경계 겹침 지점을 안 찍었을 수 있음")
 
     # 방 번호 -> 정식 이름/유형 (현장에서는 번호만 찍으므로 rooms.csv로 채운다)
-    rooms_by_number = {row["number"]: row for row in read_csv(DATA / "seed" / "rooms.csv")}
-    for poi in pois:
-        room = rooms_by_number.get(poi["name"])
-        if room:
-            poi["name"], poi["type"] = room["name"], room["type"]
-        else:
-            print(f"경고: rooms.csv에 번호 '{poi['name']}' 없음 - 번호를 이름으로 유지")
+    rooms_path = DATA / "seed" / "rooms.csv"
+    if rooms_path.exists():
+        rooms_by_number = {row["number"]: row for row in read_csv(rooms_path)}
+        for poi in pois:
+            room = rooms_by_number.get(poi["name"])
+            if room:
+                poi["name"], poi["type"] = room["name"], room["type"]
+            else:
+                print(f"경고: rooms.csv에 번호 '{poi['name']}' 없음 - 번호를 이름으로 유지")
+    else:
+        print("경고: data/seed/rooms.csv 없음 - 방 번호를 이름으로 그대로 두고 진행")
 
     # 별칭 병합
     alias_rows = read_csv(DATA / "seed" / "aliases.csv")
