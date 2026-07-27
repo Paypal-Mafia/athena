@@ -45,7 +45,7 @@ def main():
             node_file[next_id] = f.name
             if rec.get("local_id") is not None:
                 local_to_global[rec["local_id"]] = next_id
-            if rec.get("prev_node_id"):
+            if rec.get("prev_node_id") is not None:
                 prev_id = local_to_global.get(rec["prev_node_id"])
                 if prev_id is None:
                     id_errors.append(f"{f.name}: local_id={rec.get('local_id')} prev_node_id={rec['prev_node_id']} 를 같은 파일에서 찾을 수 없음")
