@@ -1,6 +1,904 @@
 [
-  {"id": "PB112", "name": "센B112",    "type": "강의실", "floor": 1, "approach_node_id": 3,  "aliases": ["B112", "비112"]},
-  {"id": "P604",  "name": "센604호",   "type": "연구실", "floor": 6, "approach_node_id": 47, "aliases": ["604", "센604"]},
-  {"id": "P6T",   "name": "6층 화장실", "type": "화장실", "floor": 6, "approach_node_id": 48, "aliases": []},
-  {"id": "P6T2",  "name": "6층 화장실(별관)", "type": "화장실", "floor": 6, "approach_node_id": 50, "aliases": []}
+  {
+    "id": "P001",
+    "name": "6층 화장실",
+    "type": "화장실",
+    "floor": 6,
+    "approach_node_id": 1,
+    "aliases": []
+  },
+  {
+    "id": "P002",
+    "name": "6층 화장실(별관)",
+    "type": "화장실",
+    "floor": 6,
+    "approach_node_id": 2,
+    "aliases": []
+  },
+  {
+    "id": "P003",
+    "name": "센0307",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 3,
+    "aliases": []
+  },
+  {
+    "id": "P004",
+    "name": "센0310A",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 4,
+    "aliases": []
+  },
+  {
+    "id": "P005",
+    "name": "센0310B",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 5,
+    "aliases": []
+  },
+  {
+    "id": "P006",
+    "name": "센0313A",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 6,
+    "aliases": []
+  },
+  {
+    "id": "P007",
+    "name": "센0313B",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 7,
+    "aliases": []
+  },
+  {
+    "id": "P008",
+    "name": "센0322A",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 8,
+    "aliases": []
+  },
+  {
+    "id": "P009",
+    "name": "센0325A",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 9,
+    "aliases": []
+  },
+  {
+    "id": "P010",
+    "name": "센0325B",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 10,
+    "aliases": []
+  },
+  {
+    "id": "P011",
+    "name": "센0328B",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 11,
+    "aliases": []
+  },
+  {
+    "id": "P012",
+    "name": "센0330A",
+    "type": "연구실",
+    "floor": 3,
+    "approach_node_id": 12,
+    "aliases": []
+  },
+  {
+    "id": "P013",
+    "name": "센0409",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 13,
+    "aliases": []
+  },
+  {
+    "id": "P014",
+    "name": "센0413",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 14,
+    "aliases": []
+  },
+  {
+    "id": "P015",
+    "name": "센0413B",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 15,
+    "aliases": []
+  },
+  {
+    "id": "P016",
+    "name": "센0416",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 16,
+    "aliases": []
+  },
+  {
+    "id": "P017",
+    "name": "센0418",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 17,
+    "aliases": []
+  },
+  {
+    "id": "P018",
+    "name": "센0421",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 18,
+    "aliases": []
+  },
+  {
+    "id": "P019",
+    "name": "센0422",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 19,
+    "aliases": []
+  },
+  {
+    "id": "P020",
+    "name": "센0423",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 20,
+    "aliases": []
+  },
+  {
+    "id": "P021",
+    "name": "센0425",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 21,
+    "aliases": []
+  },
+  {
+    "id": "P022",
+    "name": "센0426",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 22,
+    "aliases": []
+  },
+  {
+    "id": "P023",
+    "name": "센0427",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 23,
+    "aliases": []
+  },
+  {
+    "id": "P024",
+    "name": "센0430",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 24,
+    "aliases": []
+  },
+  {
+    "id": "P025",
+    "name": "센0431",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 25,
+    "aliases": []
+  },
+  {
+    "id": "P026",
+    "name": "센0432",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 26,
+    "aliases": []
+  },
+  {
+    "id": "P027",
+    "name": "센0433",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 27,
+    "aliases": []
+  },
+  {
+    "id": "P028",
+    "name": "센0434",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 28,
+    "aliases": []
+  },
+  {
+    "id": "P029",
+    "name": "센0448",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 29,
+    "aliases": []
+  },
+  {
+    "id": "P030",
+    "name": "센0449",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 30,
+    "aliases": []
+  },
+  {
+    "id": "P031",
+    "name": "센0451",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 31,
+    "aliases": []
+  },
+  {
+    "id": "P032",
+    "name": "센0452",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 32,
+    "aliases": []
+  },
+  {
+    "id": "P033",
+    "name": "센0456",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 33,
+    "aliases": []
+  },
+  {
+    "id": "P034",
+    "name": "센0458",
+    "type": "연구실",
+    "floor": 4,
+    "approach_node_id": 34,
+    "aliases": []
+  },
+  {
+    "id": "P035",
+    "name": "센0501",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 35,
+    "aliases": []
+  },
+  {
+    "id": "P036",
+    "name": "센0502",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 36,
+    "aliases": []
+  },
+  {
+    "id": "P037",
+    "name": "센0504",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 37,
+    "aliases": []
+  },
+  {
+    "id": "P038",
+    "name": "센0505",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 38,
+    "aliases": []
+  },
+  {
+    "id": "P039",
+    "name": "센0506",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 39,
+    "aliases": []
+  },
+  {
+    "id": "P040",
+    "name": "센0507",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 40,
+    "aliases": []
+  },
+  {
+    "id": "P041",
+    "name": "센0509",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 41,
+    "aliases": []
+  },
+  {
+    "id": "P042",
+    "name": "센0518",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 42,
+    "aliases": []
+  },
+  {
+    "id": "P043",
+    "name": "센0520",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 43,
+    "aliases": []
+  },
+  {
+    "id": "P044",
+    "name": "센0521",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 44,
+    "aliases": []
+  },
+  {
+    "id": "P045",
+    "name": "센0523",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 45,
+    "aliases": []
+  },
+  {
+    "id": "P046",
+    "name": "센0524",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 46,
+    "aliases": []
+  },
+  {
+    "id": "P047",
+    "name": "센0525",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 47,
+    "aliases": []
+  },
+  {
+    "id": "P048",
+    "name": "센0526",
+    "type": "연구실",
+    "floor": 5,
+    "approach_node_id": 48,
+    "aliases": []
+  },
+  {
+    "id": "P049",
+    "name": "센0601",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 49,
+    "aliases": []
+  },
+  {
+    "id": "P050",
+    "name": "센0602",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 50,
+    "aliases": []
+  },
+  {
+    "id": "P051",
+    "name": "센0603",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 51,
+    "aliases": []
+  },
+  {
+    "id": "P052",
+    "name": "센0604",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 52,
+    "aliases": []
+  },
+  {
+    "id": "P053",
+    "name": "센0605",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 53,
+    "aliases": []
+  },
+  {
+    "id": "P054",
+    "name": "센0606",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 54,
+    "aliases": []
+  },
+  {
+    "id": "P055",
+    "name": "센0608",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 55,
+    "aliases": []
+  },
+  {
+    "id": "P056",
+    "name": "센0609",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 56,
+    "aliases": []
+  },
+  {
+    "id": "P057",
+    "name": "센0618",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 57,
+    "aliases": []
+  },
+  {
+    "id": "P058",
+    "name": "센0619",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 58,
+    "aliases": []
+  },
+  {
+    "id": "P059",
+    "name": "센0620",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 59,
+    "aliases": []
+  },
+  {
+    "id": "P060",
+    "name": "센0622",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 60,
+    "aliases": []
+  },
+  {
+    "id": "P061",
+    "name": "센0623",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 61,
+    "aliases": []
+  },
+  {
+    "id": "P062",
+    "name": "센0624",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 62,
+    "aliases": []
+  },
+  {
+    "id": "P063",
+    "name": "센0626",
+    "type": "연구실",
+    "floor": 6,
+    "approach_node_id": 63,
+    "aliases": []
+  },
+  {
+    "id": "P064",
+    "name": "센0701",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 64,
+    "aliases": []
+  },
+  {
+    "id": "P065",
+    "name": "센0702",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 65,
+    "aliases": []
+  },
+  {
+    "id": "P066",
+    "name": "센0703",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 66,
+    "aliases": []
+  },
+  {
+    "id": "P067",
+    "name": "센0704",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 67,
+    "aliases": []
+  },
+  {
+    "id": "P068",
+    "name": "센0707",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 68,
+    "aliases": []
+  },
+  {
+    "id": "P069",
+    "name": "센0708",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 69,
+    "aliases": []
+  },
+  {
+    "id": "P070",
+    "name": "센0709",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 70,
+    "aliases": []
+  },
+  {
+    "id": "P071",
+    "name": "센0718",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 71,
+    "aliases": []
+  },
+  {
+    "id": "P072",
+    "name": "센0719",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 72,
+    "aliases": []
+  },
+  {
+    "id": "P073",
+    "name": "센0720",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 73,
+    "aliases": []
+  },
+  {
+    "id": "P074",
+    "name": "센0721",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 74,
+    "aliases": []
+  },
+  {
+    "id": "P075",
+    "name": "센0722",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 75,
+    "aliases": []
+  },
+  {
+    "id": "P076",
+    "name": "센0723",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 76,
+    "aliases": []
+  },
+  {
+    "id": "P077",
+    "name": "센0724",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 77,
+    "aliases": []
+  },
+  {
+    "id": "P078",
+    "name": "센0725",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 78,
+    "aliases": []
+  },
+  {
+    "id": "P079",
+    "name": "센0726",
+    "type": "연구실",
+    "floor": 7,
+    "approach_node_id": 79,
+    "aliases": []
+  },
+  {
+    "id": "P080",
+    "name": "센0801",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 80,
+    "aliases": []
+  },
+  {
+    "id": "P081",
+    "name": "센0802",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 81,
+    "aliases": []
+  },
+  {
+    "id": "P082",
+    "name": "센0803",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 82,
+    "aliases": []
+  },
+  {
+    "id": "P083",
+    "name": "센0804",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 83,
+    "aliases": []
+  },
+  {
+    "id": "P084",
+    "name": "센0805",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 84,
+    "aliases": []
+  },
+  {
+    "id": "P085",
+    "name": "센0806",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 85,
+    "aliases": []
+  },
+  {
+    "id": "P086",
+    "name": "센0807",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 86,
+    "aliases": []
+  },
+  {
+    "id": "P087",
+    "name": "센0808",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 87,
+    "aliases": []
+  },
+  {
+    "id": "P088",
+    "name": "센0809",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 88,
+    "aliases": []
+  },
+  {
+    "id": "P089",
+    "name": "센0818",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 89,
+    "aliases": []
+  },
+  {
+    "id": "P090",
+    "name": "센0819",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 90,
+    "aliases": []
+  },
+  {
+    "id": "P091",
+    "name": "센0820",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 91,
+    "aliases": []
+  },
+  {
+    "id": "P092",
+    "name": "센0821",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 92,
+    "aliases": []
+  },
+  {
+    "id": "P093",
+    "name": "센0822",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 93,
+    "aliases": []
+  },
+  {
+    "id": "P094",
+    "name": "센0823",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 94,
+    "aliases": []
+  },
+  {
+    "id": "P095",
+    "name": "센0824",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 95,
+    "aliases": []
+  },
+  {
+    "id": "P096",
+    "name": "센0825",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 96,
+    "aliases": []
+  },
+  {
+    "id": "P097",
+    "name": "센0826",
+    "type": "연구실",
+    "floor": 8,
+    "approach_node_id": 97,
+    "aliases": []
+  },
+  {
+    "id": "P098",
+    "name": "센604호",
+    "type": "강의실",
+    "floor": 6,
+    "approach_node_id": 98,
+    "aliases": [
+      "604",
+      "센604"
+    ]
+  },
+  {
+    "id": "P099",
+    "name": "센B103",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 99,
+    "aliases": []
+  },
+  {
+    "id": "P100",
+    "name": "센B104",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 100,
+    "aliases": []
+  },
+  {
+    "id": "P101",
+    "name": "센B106",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 101,
+    "aliases": []
+  },
+  {
+    "id": "P102",
+    "name": "센B108",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 102,
+    "aliases": []
+  },
+  {
+    "id": "P103",
+    "name": "센B109",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 103,
+    "aliases": []
+  },
+  {
+    "id": "P104",
+    "name": "센B111",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 104,
+    "aliases": []
+  },
+  {
+    "id": "P105",
+    "name": "센B112",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 105,
+    "aliases": [
+      "B112",
+      "비112"
+    ]
+  },
+  {
+    "id": "P106",
+    "name": "센B201",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 106,
+    "aliases": []
+  },
+  {
+    "id": "P107",
+    "name": "센B202",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 107,
+    "aliases": []
+  },
+  {
+    "id": "P108",
+    "name": "센B203",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 108,
+    "aliases": []
+  },
+  {
+    "id": "P109",
+    "name": "센B204",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 109,
+    "aliases": []
+  },
+  {
+    "id": "P110",
+    "name": "센B206",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 110,
+    "aliases": []
+  },
+  {
+    "id": "P111",
+    "name": "센B207",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 111,
+    "aliases": []
+  },
+  {
+    "id": "P112",
+    "name": "센B209",
+    "type": "강의실",
+    "floor": 1,
+    "approach_node_id": 112,
+    "aliases": []
+  }
 ]

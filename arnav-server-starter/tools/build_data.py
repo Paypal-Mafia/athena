@@ -17,6 +17,8 @@ DATA = ROOT / "data"
 
 
 def read_csv(path):
+    if not path.exists():
+        return []
     with open(path, encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
@@ -67,7 +69,8 @@ def main():
             errors.append(f"professor {row['name']}: '{row['office_poi']}' POI 없음")
             continue
         professors.append({"name": row["name"], "office_poi_id": poi["id"], "dept": row["dept"]})
-    for row in read_csv(DATA / "seed" / "courses.csv"):
+    course_rows = read_csv(DATA / "seed" / "courses.csv") + read_csv(DATA / "seed" / "courses_scraped.csv")
+    for row in course_rows:
         poi = by_name.get(row["room"])
         if not poi:
             errors.append(f"course {row['name']}: '{row['room']}' POI 없음")

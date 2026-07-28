@@ -1,6 +1,2022 @@
 [
-  {"name": "선형대수", "professor": "백경준", "poi_id": "PB112", "day": "화", "start": "12:00", "end": "13:30",
-   "section": "001", "dept": "컴퓨터공학과"},
-  {"name": "선형대수", "professor": "박태순", "poi_id": "P604", "day": "목", "start": "10:00", "end": "11:30",
-   "section": "002", "dept": "컴퓨터공학과"}
+  {
+    "name": "선형대수",
+    "professor": "백경준",
+    "poi_id": "P105",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "선형대수",
+    "professor": "박태순",
+    "poi_id": "P098",
+    "day": "목",
+    "start": "10:00",
+    "end": "11:30",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Capstone디자인(산학협력프로젝트)",
+    "professor": "한동일",
+    "poi_id": "P108",
+    "day": "금",
+    "start": "13:30",
+    "end": "19:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Capstone디자인(산학협력프로젝트)",
+    "professor": "양효식",
+    "poi_id": "P107",
+    "day": "금",
+    "start": "13:30",
+    "end": "19:30",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Capstone디자인(산학협력프로젝트)",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P106",
+    "day": "금",
+    "start": "13:30",
+    "end": "19:30",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "이영렬",
+    "poi_id": "P107",
+    "day": "화",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "이영렬",
+    "poi_id": "P107",
+    "day": "목",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "한동일",
+    "poi_id": "P108",
+    "day": "월",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "한동일",
+    "poi_id": "P108",
+    "day": "수",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "정보보호개론",
+    "professor": "김민철",
+    "poi_id": "P112",
+    "day": "월",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "정보보호개론",
+    "professor": "김민철",
+    "poi_id": "P112",
+    "day": "수",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "정보보호개론",
+    "professor": "김민철",
+    "poi_id": "P112",
+    "day": "월",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "정보보호개론",
+    "professor": "김민철",
+    "poi_id": "P112",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "무선통신",
+    "professor": "유영환",
+    "poi_id": "P099",
+    "day": "월",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "무선통신",
+    "professor": "유영환",
+    "poi_id": "P099",
+    "day": "수",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "패턴인식",
+    "professor": "DILSHAD NAQQASH",
+    "poi_id": "P112",
+    "day": "금",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형엣지시스템",
+    "professor": "박기호",
+    "poi_id": "P111",
+    "day": "화",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형엣지시스템",
+    "professor": "박기호",
+    "poi_id": "P111",
+    "day": "목",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형엣지시스템",
+    "professor": "다오누곡",
+    "poi_id": "P111",
+    "day": "금",
+    "start": "16:00",
+    "end": "20:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "하진용",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "하진용",
+    "poi_id": "P111",
+    "day": "목",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P099",
+    "day": "수",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P112",
+    "day": "수",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "유영환",
+    "poi_id": "P099",
+    "day": "월",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "유영환",
+    "poi_id": "P099",
+    "day": "수",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "양효식",
+    "poi_id": "P112",
+    "day": "월",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "양효식",
+    "poi_id": "P112",
+    "day": "수",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "김해광",
+    "poi_id": "P099",
+    "day": "화",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "김해광",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P106",
+    "day": "월",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P106",
+    "day": "수",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P107",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "008",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P107",
+    "day": "목",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "008",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "박태순",
+    "poi_id": "P108",
+    "day": "화",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "박태순",
+    "poi_id": "P106",
+    "day": "수",
+    "start": "15:00",
+    "end": "17:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "한동일",
+    "poi_id": "P108",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "김천식",
+    "poi_id": "P108",
+    "day": "목",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "김민철",
+    "poi_id": "P106",
+    "day": "목",
+    "start": "15:00",
+    "end": "17:00",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "김도년",
+    "poi_id": "P110",
+    "day": "수",
+    "start": "13:30",
+    "end": "15:30",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P107",
+    "day": "화",
+    "start": "15:00",
+    "end": "17:00",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P107",
+    "day": "목",
+    "start": "15:00",
+    "end": "17:00",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "월",
+    "start": "09:00",
+    "end": "11:00",
+    "section": "008",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "수",
+    "start": "09:00",
+    "end": "11:00",
+    "section": "008",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "월",
+    "start": "11:00",
+    "end": "13:00",
+    "section": "009",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "수",
+    "start": "11:00",
+    "end": "13:00",
+    "section": "009",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P107",
+    "day": "월",
+    "start": "13:00",
+    "end": "15:00",
+    "section": "010",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P107",
+    "day": "수",
+    "start": "13:00",
+    "end": "15:00",
+    "section": "010",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "박기호",
+    "poi_id": "P111",
+    "day": "화",
+    "start": "14:00",
+    "end": "16:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "박기호",
+    "poi_id": "P111",
+    "day": "목",
+    "start": "14:00",
+    "end": "16:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "박우찬",
+    "poi_id": "P111",
+    "day": "화",
+    "start": "12:00",
+    "end": "14:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "박우찬",
+    "poi_id": "P111",
+    "day": "목",
+    "start": "12:00",
+    "end": "14:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "김도년",
+    "poi_id": "P111",
+    "day": "월",
+    "start": "16:00",
+    "end": "18:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "김도년",
+    "poi_id": "P111",
+    "day": "수",
+    "start": "16:00",
+    "end": "18:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "문승빈",
+    "poi_id": "P111",
+    "day": "월",
+    "start": "08:00",
+    "end": "10:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "문승빈",
+    "poi_id": "P111",
+    "day": "수",
+    "start": "08:00",
+    "end": "10:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "문승빈",
+    "poi_id": "P111",
+    "day": "월",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "문승빈",
+    "poi_id": "P111",
+    "day": "수",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P111",
+    "day": "화",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P111",
+    "day": "목",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P110",
+    "day": "수",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "디지털시스템",
+    "professor": "Rajendra Dhakal",
+    "poi_id": "P110",
+    "day": "금",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "고급C프로그래밍및실습",
+    "professor": "김도년",
+    "poi_id": "P110",
+    "day": "월",
+    "start": "13:30",
+    "end": "15:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "신동규",
+    "poi_id": "P106",
+    "day": "화",
+    "start": "09:00",
+    "end": "11:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "신동규",
+    "poi_id": "P106",
+    "day": "목",
+    "start": "09:00",
+    "end": "11:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "신동규",
+    "poi_id": "P106",
+    "day": "화",
+    "start": "11:00",
+    "end": "13:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "신동규",
+    "poi_id": "P106",
+    "day": "목",
+    "start": "11:00",
+    "end": "13:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "노재춘",
+    "poi_id": "P106",
+    "day": "월",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "노재춘",
+    "poi_id": "P106",
+    "day": "수",
+    "start": "10:00",
+    "end": "12:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "나중채",
+    "poi_id": "P110",
+    "day": "화",
+    "start": "14:00",
+    "end": "16:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "나중채",
+    "poi_id": "P110",
+    "day": "목",
+    "start": "14:00",
+    "end": "16:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "나중채",
+    "poi_id": "P110",
+    "day": "화",
+    "start": "16:00",
+    "end": "18:00",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "나중채",
+    "poi_id": "P110",
+    "day": "목",
+    "start": "16:00",
+    "end": "18:00",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "국형준",
+    "poi_id": "P106",
+    "day": "화",
+    "start": "13:00",
+    "end": "17:00",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P110",
+    "day": "화",
+    "start": "08:30",
+    "end": "10:30",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P110",
+    "day": "목",
+    "start": "08:30",
+    "end": "10:30",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P110",
+    "day": "화",
+    "start": "10:30",
+    "end": "12:30",
+    "section": "008",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P110",
+    "day": "목",
+    "start": "10:30",
+    "end": "12:30",
+    "section": "008",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "화",
+    "start": "12:30",
+    "end": "14:30",
+    "section": "009",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "목",
+    "start": "12:30",
+    "end": "14:30",
+    "section": "009",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "화",
+    "start": "14:30",
+    "end": "16:30",
+    "section": "010",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "Tanveer Jawad",
+    "poi_id": "P108",
+    "day": "목",
+    "start": "14:30",
+    "end": "16:30",
+    "section": "010",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "김도년",
+    "poi_id": "P107",
+    "day": "월",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "김도년",
+    "poi_id": "P107",
+    "day": "수",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "정승권",
+    "poi_id": "P107",
+    "day": "화",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "정승권",
+    "poi_id": "P107",
+    "day": "목",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "정승권",
+    "poi_id": "P107",
+    "day": "화",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "정승권",
+    "poi_id": "P107",
+    "day": "목",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "TEO YONG SIAH",
+    "poi_id": "P108",
+    "day": "화",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "웹프로그래밍",
+    "professor": "TEO YONG SIAH",
+    "poi_id": "P108",
+    "day": "목",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "공학설계기초(산학프로젝트입문)",
+    "professor": "권기학",
+    "poi_id": "P108",
+    "day": "금",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "공학설계기초(산학프로젝트입문)",
+    "professor": "Abolghasem Sadeghi-Niaraki",
+    "poi_id": "P112",
+    "day": "화",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "공학설계기초(산학프로젝트입문)",
+    "professor": "Abolghasem Sadeghi-Niaraki",
+    "poi_id": "P112",
+    "day": "목",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "공학설계기초(산학프로젝트입문)",
+    "professor": "Abolghasem Sadeghi-Niaraki",
+    "poi_id": "P099",
+    "day": "금",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "문제해결및실습:C++",
+    "professor": "박병찬",
+    "poi_id": "P107",
+    "day": "금",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "문제해결및실습:C++",
+    "professor": "박병찬",
+    "poi_id": "P104",
+    "day": "금",
+    "start": "12:00",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "박태순",
+    "poi_id": "P099",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "박태순",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "박태순",
+    "poi_id": "P099",
+    "day": "화",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "박태순",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "LEE KANGWON",
+    "poi_id": "P108",
+    "day": "월",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "LEE KANGWON",
+    "poi_id": "P108",
+    "day": "수",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "이수정",
+    "poi_id": "P112",
+    "day": "화",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "이수정",
+    "poi_id": "P112",
+    "day": "목",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "005",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "Muhammad Zubair Islam",
+    "poi_id": "P112",
+    "day": "월",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "Muhammad Zubair Islam",
+    "poi_id": "P112",
+    "day": "수",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "006",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "Muhammad Zubair Islam",
+    "poi_id": "P112",
+    "day": "월",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "운영체제",
+    "professor": "Muhammad Zubair Islam",
+    "poi_id": "P112",
+    "day": "수",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "007",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신호및시스템",
+    "professor": "이영렬",
+    "poi_id": "P112",
+    "day": "화",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신호및시스템",
+    "professor": "이영렬",
+    "poi_id": "P112",
+    "day": "목",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신호및시스템",
+    "professor": "유영환",
+    "poi_id": "P099",
+    "day": "월",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신호및시스템",
+    "professor": "유영환",
+    "poi_id": "P099",
+    "day": "수",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신호및시스템",
+    "professor": "Amad Zafar",
+    "poi_id": "P106",
+    "day": "월",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신호및시스템",
+    "professor": "Amad Zafar",
+    "poi_id": "P106",
+    "day": "수",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "C#프로그래밍",
+    "professor": "김문석",
+    "poi_id": "P110",
+    "day": "금",
+    "start": "12:00",
+    "end": "15:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "신동일",
+    "poi_id": "P099",
+    "day": "화",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "신동일",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "신동일",
+    "poi_id": "P099",
+    "day": "화",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "신동일",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "윤은일",
+    "poi_id": "P110",
+    "day": "월",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "윤은일",
+    "poi_id": "P110",
+    "day": "수",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P107",
+    "day": "월",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "데이터베이스",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P107",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "프로그래밍언어의개념",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P099",
+    "day": "화",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "프로그래밍언어의개념",
+    "professor": "Mohammad Jalil Piran",
+    "poi_id": "P099",
+    "day": "목",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "프로그래밍언어의개념",
+    "professor": "Sufyan Ali MEMON",
+    "poi_id": "P110",
+    "day": "금",
+    "start": "15:00",
+    "end": "18:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "딥러닝",
+    "professor": "김문석",
+    "poi_id": "P112",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "딥러닝",
+    "professor": "김문석",
+    "poi_id": "P112",
+    "day": "목",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "딥러닝",
+    "professor": "김문석",
+    "poi_id": "P112",
+    "day": "화",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "딥러닝",
+    "professor": "김문석",
+    "poi_id": "P112",
+    "day": "목",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "딥러닝",
+    "professor": "Usman Ali",
+    "poi_id": "P112",
+    "day": "금",
+    "start": "12:00",
+    "end": "15:00",
+    "section": "003",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "딥러닝",
+    "professor": "Usman Ali",
+    "poi_id": "P112",
+    "day": "금",
+    "start": "15:00",
+    "end": "18:00",
+    "section": "004",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형컴퓨터그래픽스",
+    "professor": "최수미",
+    "poi_id": "P107",
+    "day": "월",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형컴퓨터그래픽스",
+    "professor": "최수미",
+    "poi_id": "P107",
+    "day": "수",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형컴퓨터그래픽스",
+    "professor": "장윤",
+    "poi_id": "P108",
+    "day": "화",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "지능형컴퓨터그래픽스",
+    "professor": "장윤",
+    "poi_id": "P108",
+    "day": "목",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "002",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "하진용",
+    "poi_id": "P100",
+    "day": "목",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "하진용",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "하진용",
+    "poi_id": "P102",
+    "day": "목",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "세종인을위한진로설계",
+    "professor": "하진용",
+    "poi_id": "P109",
+    "day": "목",
+    "start": "19:00",
+    "end": "20:00",
+    "section": "004",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "Muhammad Umair ALI",
+    "poi_id": "P109",
+    "day": "수",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "확률및통계",
+    "professor": "Muhammad Umair ALI",
+    "poi_id": "P109",
+    "day": "금",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "강병현",
+    "poi_id": "P102",
+    "day": "월",
+    "start": "13:00",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "강창호",
+    "poi_id": "P102",
+    "day": "목",
+    "start": "14:00",
+    "end": "16:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "조아라",
+    "poi_id": "P102",
+    "day": "화",
+    "start": "14:00",
+    "end": "16:00",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "최유경",
+    "poi_id": "P102",
+    "day": "수",
+    "start": "11:30",
+    "end": "13:30",
+    "section": "004",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "C프로그래밍및실습",
+    "professor": "김용훈",
+    "poi_id": "P102",
+    "day": "수",
+    "start": "09:00",
+    "end": "11:00",
+    "section": "005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "일반물리학1",
+    "professor": "최희진",
+    "poi_id": "P103",
+    "day": "월",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "일반물리학1",
+    "professor": "최희진",
+    "poi_id": "P103",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "창의SW기초설계",
+    "professor": "최호선",
+    "poi_id": "P109",
+    "day": "월",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "창의SW기초설계",
+    "professor": "최호선",
+    "poi_id": "P109",
+    "day": "월",
+    "start": "12:00",
+    "end": "15:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "창의SW기초설계",
+    "professor": "박규민",
+    "poi_id": "P109",
+    "day": "수",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "창의SW기초설계",
+    "professor": "조아라",
+    "poi_id": "P109",
+    "day": "화",
+    "start": "16:30",
+    "end": "19:30",
+    "section": "005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "류승형",
+    "poi_id": "P102",
+    "day": "월",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "류승형",
+    "poi_id": "P102",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "우현수",
+    "poi_id": "P101",
+    "day": "월",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "우현수",
+    "poi_id": "P101",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "우현수",
+    "poi_id": "P101",
+    "day": "월",
+    "start": "18:30",
+    "end": "20:30",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "우현수",
+    "poi_id": "P101",
+    "day": "수",
+    "start": "18:30",
+    "end": "20:30",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "김용훈",
+    "poi_id": "P101",
+    "day": "월",
+    "start": "11:30",
+    "end": "13:30",
+    "section": "004",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "김용훈",
+    "poi_id": "P101",
+    "day": "수",
+    "start": "11:30",
+    "end": "13:30",
+    "section": "004",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "송영록",
+    "poi_id": "P100",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자료구조및실습",
+    "professor": "송영록",
+    "poi_id": "P100",
+    "day": "금",
+    "start": "16:30",
+    "end": "18:30",
+    "section": "005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "동역학",
+    "professor": "이찬화",
+    "poi_id": "P109",
+    "day": "화",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "동역학",
+    "professor": "이찬화",
+    "poi_id": "P109",
+    "day": "목",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "동역학",
+    "professor": "강병현",
+    "poi_id": "P101",
+    "day": "월",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "동역학",
+    "professor": "강병현",
+    "poi_id": "P101",
+    "day": "수",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "MATLAB프로그래밍",
+    "professor": "최희선",
+    "poi_id": "P101",
+    "day": "화",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "MATLAB프로그래밍",
+    "professor": "최희선",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "MATLAB프로그래밍",
+    "professor": "Amad Zafar",
+    "poi_id": "P100",
+    "day": "금",
+    "start": "13:30",
+    "end": "16:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "AI로봇프로그래밍",
+    "professor": "유재관",
+    "poi_id": "P102",
+    "day": "금",
+    "start": "10:30",
+    "end": "13:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "AI로봇프로그래밍",
+    "professor": "유재관",
+    "poi_id": "P102",
+    "day": "금",
+    "start": "13:30",
+    "end": "16:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "정철",
+    "poi_id": "P101",
+    "day": "화",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "정철",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "09:00",
+    "end": "10:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "정철",
+    "poi_id": "P101",
+    "day": "화",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "정철",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "최유경",
+    "poi_id": "P101",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "최유경",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "003",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "이현석",
+    "poi_id": "P100",
+    "day": "월",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "004",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "기계학습",
+    "professor": "이현석",
+    "poi_id": "P100",
+    "day": "수",
+    "start": "10:30",
+    "end": "12:00",
+    "section": "004",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "수치해석",
+    "professor": "최희선",
+    "poi_id": "P102",
+    "day": "화",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "수치해석",
+    "professor": "최희선",
+    "poi_id": "P102",
+    "day": "목",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "시스템프로그래밍",
+    "professor": "손찬규",
+    "poi_id": "P100",
+    "day": "월",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "시스템프로그래밍",
+    "professor": "손찬규",
+    "poi_id": "P100",
+    "day": "수",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "컴퓨터네트워크",
+    "professor": "Amir HAIDER",
+    "poi_id": "P109",
+    "day": "금",
+    "start": "09:00",
+    "end": "12:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자동제어",
+    "professor": "김세원",
+    "poi_id": "P101",
+    "day": "화",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자동제어",
+    "professor": "김세원",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자동제어",
+    "professor": "이찬화",
+    "poi_id": "P109",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "자동제어",
+    "professor": "이찬화",
+    "poi_id": "P109",
+    "day": "목",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "통신시스템",
+    "professor": "이병무",
+    "poi_id": "P109",
+    "day": "화",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "통신시스템",
+    "professor": "이병무",
+    "poi_id": "P109",
+    "day": "목",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "디지털신호처리",
+    "professor": "양해상",
+    "poi_id": "P101",
+    "day": "화",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "디지털신호처리",
+    "professor": "양해상",
+    "poi_id": "P101",
+    "day": "목",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "컴퓨터구조및운영체제",
+    "professor": "김형석",
+    "poi_id": "P109",
+    "day": "월",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "컴퓨터구조및운영체제",
+    "professor": "김형석",
+    "poi_id": "P109",
+    "day": "수",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "컴퓨터구조및운영체제",
+    "professor": "김형석",
+    "poi_id": "P109",
+    "day": "월",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "컴퓨터구조및운영체제",
+    "professor": "김형석",
+    "poi_id": "P109",
+    "day": "수",
+    "start": "16:30",
+    "end": "18:00",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "서재규",
+    "poi_id": "P100",
+    "day": "화",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "서재규",
+    "poi_id": "P100",
+    "day": "목",
+    "start": "13:30",
+    "end": "15:00",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "이진영",
+    "poi_id": "P100",
+    "day": "화",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "영상처리",
+    "professor": "이진영",
+    "poi_id": "P100",
+    "day": "목",
+    "start": "15:00",
+    "end": "16:30",
+    "section": "002",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "구동시스템",
+    "professor": "최호선",
+    "poi_id": "P100",
+    "day": "화",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "구동시스템",
+    "professor": "최호선",
+    "poi_id": "P100",
+    "day": "목",
+    "start": "12:00",
+    "end": "13:30",
+    "section": "001",
+    "dept": "AI로봇학과"
+  }
 ]

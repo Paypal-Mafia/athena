@@ -6,6 +6,14 @@ from app.data_loader import DataStore
 from app.main import app
 from app.services import resolvers
 
+# 실제 조사 데이터(professors.csv/courses.csv)는 더미 측량 좌표(tools/gen_dummy_survey.py)로
+# 빌드돼서 poi_id가 실행마다 재배정될 수 있다 -> 하드코딩 대신 이름으로 조회해서 비교한다.
+STORE = DataStore.load()
+
+
+def _poi_id(name):
+    return STORE.poi_by_alias(name)["id"]
+
 
 def test_health():
     with TestClient(app) as c:
@@ -16,26 +24,34 @@ def test_bundle():
     with TestClient(app) as c:
         b = c.get("/data/bundle").json()
         assert {"nodes", "edges", "pois", "professors", "courses"} <= set(b)
-        assert any(n["id"] == 45 for n in b["nodes"])
-        assert {p["id"] for p in b["pois"]} >= {"PB112", "P604", "P6T", "P6T2"}
+        assert len(b["professors"]) == len(STORE.professors)
+        assert {p["name"] for p in b["pois"]} >= {"센B112", "6층 화장실", "6층 화장실(별관)"}
 
 
 def test_room_query():
     with TestClient(app) as c:
         r = c.post("/query", json={"text": "B112 어디야"}).json()
         assert r["intent"] == "find_room"
-        assert r["destination"]["poi_id"] == "PB112"
+        assert r["destination"]["poi_id"] == _poi_id("센B112")
 
 
 def test_professor_query():
     with TestClient(app) as c:
         r = c.post("/query", json={"text": "백경준 교수님 연구실 찾아줘"}).json()
         assert r["intent"] == "find_professor_office"
-        assert r["destination"]["approach_node_id"] == 47
+        assert r["destination"]["poi_id"] == STORE.professors["백경준"]["office_poi_id"]
+
+
+def test_professor_query_newly_scraped():
+    # professors.csv 스크래핑으로 새로 추가된 교수도 바로 검색돼야 함
+    with TestClient(app) as c:
+        r = c.post("/query", json={"text": "권순일 교수님 연구실 찾아줘"}).json()
+        assert r["intent"] == "find_professor_office"
+        assert r["destination"]["poi_id"] == STORE.professors["권순일"]["office_poi_id"]
 
 
 def test_class_query_ambiguous_returns_clarify():
-    # 더미 데이터에 "선형대수"가 001(백경준)/002(박태순) 두 분반 -> 교수/분반 언급 없으면 되물어야 함
+    # courses.csv에 "선형대수"가 001(백경준)/002(박태순) 두 분반 -> 교수/분반 언급 없으면 되물어야 함
     with TestClient(app) as c:
         r = c.post("/query", json={"text": "선형대수 어디서 해"}).json()
         assert r["intent"] == "clarify"
@@ -44,25 +60,23 @@ def test_class_query_ambiguous_returns_clarify():
 
 
 def test_find_class_filters_by_professor():
-    store = DataStore.load()
-    r = resolvers.find_class(store, "선형대수", professor="박태순")
+    r = resolvers.find_class(STORE, "선형대수", professor="박태순")
     assert r["intent"] == "find_class"
-    assert r["destination"]["poi_id"] == "P604"
+    assert r["destination"]["poi_id"] == _poi_id("센604호")
 
 
 def test_find_class_filters_by_section():
-    store = DataStore.load()
-    r = resolvers.find_class(store, "선형대수", section="001")
+    r = resolvers.find_class(STORE, "선형대수", section="001")
     assert r["intent"] == "find_class"
-    assert r["destination"]["poi_id"] == "PB112"
+    assert r["destination"]["poi_id"] == _poi_id("센B112")
 
 
 def test_facility_query_returns_candidates():
-    # 최근접 선택은 클라이언트 다익스트라 담당 (§6.3) — 서버는 current_node를 받아도 후보 전체만 반환
+    # 최근접 선택은 클라이언트 다익스트라 담당 (§6.3) — 서버는 candidates만 반환
     with TestClient(app) as c:
-        r = c.post("/query", json={"text": "가까운 화장실", "current_node": 45}).json()
+        r = c.post("/query", json={"text": "가까운 화장실"}).json()
         assert r["intent"] == "find_nearest_facility"
-        assert {cand["poi_id"] for cand in r["candidates"]} == {"P6T", "P6T2"}
+        assert {cand["name"] for cand in r["candidates"]} == {"6층 화장실", "6층 화장실(별관)"}
 
 
 def test_unknown():
@@ -96,7 +110,7 @@ def test_llm_path_with_mocked_gemini(monkeypatch):
             r = c.post("/query", json={"text": "B112 어디야"}).json()
 
     assert r["intent"] == "find_room"
-    assert r["destination"]["poi_id"] == "PB112"
+    assert r["destination"]["poi_id"] == _poi_id("센B112")
     fake_client.interactions.create.assert_called_once()
 
 
@@ -113,4 +127,4 @@ def test_llm_path_extracts_professor_to_disambiguate_class(monkeypatch):
             r = c.post("/query", json={"text": "박태순 교수님 선형대수 어디서 해"}).json()
 
     assert r["intent"] == "find_class"
-    assert r["destination"]["poi_id"] == "P604"
+    assert r["destination"]["poi_id"] == _poi_id("센604호")

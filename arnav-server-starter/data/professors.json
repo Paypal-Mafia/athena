@@ -1,3 +1,497 @@
 [
-  {"name": "백경준", "office_poi_id": "P604", "dept": "컴퓨터공학과"}
+  {
+    "name": "김형석",
+    "office_poi_id": "P054",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "이병무",
+    "office_poi_id": "P050",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "서재규",
+    "office_poi_id": "P055",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "이진영",
+    "office_poi_id": "P051",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "정철",
+    "office_poi_id": "P056",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "최유경",
+    "office_poi_id": "P049",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "김성한",
+    "office_poi_id": "P057",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "김세원",
+    "office_poi_id": "P046",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "이현석",
+    "office_poi_id": "P045",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "이찬화",
+    "office_poi_id": "P044",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "강병현",
+    "office_poi_id": "P043",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "최호선",
+    "office_poi_id": "P005",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "류승형",
+    "office_poi_id": "P006",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "박규민",
+    "office_poi_id": "P011",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "강창호",
+    "office_poi_id": "P009",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "양해상",
+    "office_poi_id": "P010",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "유재관",
+    "office_poi_id": "P012",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "우현수",
+    "office_poi_id": "P008",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Mai The Vu",
+    "office_poi_id": "P034",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Rizwan Ali NAQVI",
+    "office_poi_id": "P032",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Muhammad Umair Ali",
+    "office_poi_id": "P033",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Amir Haider",
+    "office_poi_id": "P014",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Sikandar Aftab",
+    "office_poi_id": "P012",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Amad Zafar",
+    "office_poi_id": "P023",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "Muhammad Zubair Islam",
+    "office_poi_id": "P042",
+    "dept": "AI로봇학과"
+  },
+  {
+    "name": "나중채",
+    "office_poi_id": "P070",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "박태순",
+    "office_poi_id": "P094",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신동규",
+    "office_poi_id": "P097",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "신동일",
+    "office_poi_id": "P096",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "문승빈",
+    "office_poi_id": "P081",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "김해광",
+    "office_poi_id": "P089",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "이영렬",
+    "office_poi_id": "P092",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "유영환",
+    "office_poi_id": "P091",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "최수미",
+    "office_poi_id": "P075",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "노재춘",
+    "office_poi_id": "P071",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "한동일",
+    "office_poi_id": "P074",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "박우찬",
+    "office_poi_id": "P076",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "문현준",
+    "office_poi_id": "P090",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "양효식",
+    "office_poi_id": "P087",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "박기호",
+    "office_poi_id": "P093",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "장윤",
+    "office_poi_id": "P088",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "윤은일",
+    "office_poi_id": "P083",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "LEE KANGWON",
+    "office_poi_id": "P073",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "김문석",
+    "office_poi_id": "P084",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "김민철",
+    "office_poi_id": "P069",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "전은지",
+    "office_poi_id": "P095",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Abolghasem Sadeghi-Niaraki",
+    "office_poi_id": "P027",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Mohammad Jalil Piran",
+    "office_poi_id": "P026",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "이수정",
+    "office_poi_id": "P020",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "김천식",
+    "office_poi_id": "P095",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "다오누곡",
+    "office_poi_id": "P025",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Tanveer Jawad",
+    "office_poi_id": "P028",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Algabri Redhwan Nasser Ali",
+    "office_poi_id": "P029",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Lilia Tightiz",
+    "office_poi_id": "P017",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "Rajendra Dhakal",
+    "office_poi_id": "P024",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "권기학",
+    "office_poi_id": "P022",
+    "dept": "컴퓨터공학과"
+  },
+  {
+    "name": "전창재",
+    "office_poi_id": "P038",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "최우석",
+    "office_poi_id": "P085",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "구영현",
+    "office_poi_id": "P080",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "김정현",
+    "office_poi_id": "P040",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "민병석",
+    "office_poi_id": "P035",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "박동현",
+    "office_poi_id": "P068",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "신승협",
+    "office_poi_id": "P004",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "하태현",
+    "office_poi_id": "P015",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "이동훈",
+    "office_poi_id": "P011",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "이윤영",
+    "office_poi_id": "P086",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "Jamil HUSSAIN",
+    "office_poi_id": "P018",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "이수진",
+    "office_poi_id": "P021",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "Norma Latif Fitriyani",
+    "office_poi_id": "P030",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "Hussain Dildar",
+    "office_poi_id": "P019",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "유성준",
+    "office_poi_id": "P072",
+    "dept": "인공지능데이터사이언스학과"
+  },
+  {
+    "name": "권순일",
+    "office_poi_id": "P062",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "백성욱",
+    "office_poi_id": "P060",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "이종원",
+    "office_poi_id": "P058",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "송오영",
+    "office_poi_id": "P061",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "최준연",
+    "office_poi_id": "P059",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "변재욱",
+    "office_poi_id": "P052",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "박상일",
+    "office_poi_id": "P063",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "정승화",
+    "office_poi_id": "P061",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "백경준",
+    "office_poi_id": "P037",
+    "dept": "콘텐츠소프트웨어학과"
+  },
+  {
+    "name": "박기웅",
+    "office_poi_id": "P066",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "신지선",
+    "office_poi_id": "P078",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "송재승",
+    "office_poi_id": "P065",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "김영갑",
+    "office_poi_id": "P064",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "윤주범",
+    "office_poi_id": "P077",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "이광수",
+    "office_poi_id": "P079",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "이종혁",
+    "office_poi_id": "P082",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "김종현",
+    "office_poi_id": "P003",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "최창희",
+    "office_poi_id": "P036",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "박종일",
+    "office_poi_id": "P016",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "채영수",
+    "office_poi_id": "P031",
+    "dept": "정보보호학과"
+  },
+  {
+    "name": "김희동",
+    "office_poi_id": "P047",
+    "dept": "반도체시스템공학과"
+  },
+  {
+    "name": "임유승",
+    "office_poi_id": "P053",
+    "dept": "반도체시스템공학과"
+  },
+  {
+    "name": "손찬규",
+    "office_poi_id": "P013",
+    "dept": "국방AI로봇융합공학과"
+  },
+  {
+    "name": "정민채",
+    "office_poi_id": "P039",
+    "dept": "지능정보융합학과"
+  },
+  {
+    "name": "김재호",
+    "office_poi_id": "P041",
+    "dept": "지능정보융합학과"
+  },
+  {
+    "name": "이경호",
+    "office_poi_id": "P007",
+    "dept": "지능정보융합학과"
+  },
+  {
+    "name": "이석영",
+    "office_poi_id": "P048",
+    "dept": "지능정보융합학과"
+  },
+  {
+    "name": "한종훈",
+    "office_poi_id": "P067",
+    "dept": "지능정보융합학과"
+  }
 ]
