@@ -27,6 +27,9 @@ TOOLS = [
     {"type": "function", "name": "find_nearest_facility",
      "description": "가까운 편의시설 찾기. type: 화장실|음수대|편의점|카페",
      "parameters": {"type": "object", "properties": {"type": {"type": "string"}}, "required": ["type"]}},
+    {"type": "function", "name": "find_empty_room",
+     "description": "지금 시간에 비어있는(수업 없는) 강의실 찾기",
+     "parameters": {"type": "object", "properties": {}, "required": []}},
 ]
 
 DISPATCH = {
@@ -34,6 +37,7 @@ DISPATCH = {
     "find_professor_office": resolvers.find_professor_office,
     "find_class": resolvers.find_class,
     "find_nearest_facility": resolvers.find_nearest_facility,
+    "find_empty_room": resolvers.find_empty_room,
 }
 
 

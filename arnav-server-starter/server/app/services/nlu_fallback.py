@@ -5,10 +5,13 @@ import re
 from . import resolvers
 
 FACILITY_KEYWORDS = {"화장실": "화장실", "음수대": "음수대", "편의점": "편의점", "투썸": "카페", "카페": "카페"}
+EMPTY_ROOM_KEYWORDS = ("빈 강의실", "빈강의실", "빈 방", "빈방", "비어있는 강의실", "쉬는 강의실")
 ROOM_RE = re.compile(r"[A-Za-z비]?\d{3,4}호?")
 
 
 def handle(store, text, current_node=None):
+    if any(kw in text for kw in EMPTY_ROOM_KEYWORDS):
+        return resolvers.find_empty_room(store, current_node=current_node)
     for kw, ftype in FACILITY_KEYWORDS.items():
         if kw in text:
             return resolvers.find_nearest_facility(store, ftype, current_node=current_node)

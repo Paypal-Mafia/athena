@@ -1,3 +1,4 @@
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -83,6 +84,35 @@ def test_unknown():
     with TestClient(app) as c:
         r = c.post("/query", json={"text": "오늘 날씨 어때"}).json()
         assert r["intent"] == "unknown"
+
+
+def _course(name, professor):
+    return next(c for c in STORE.courses if c["name"] == name and c["professor"] == professor)
+
+
+def test_find_empty_room_excludes_occupied(monkeypatch):
+    # 선형대수(백경준) 001분반은 화 12:00-13:30 -> 2024-01-02(화) 12:30엔 그 강의실만 제외돼야 함
+    course = _course("선형대수", "백경준")
+    monkeypatch.setattr(resolvers, "_now_kst", lambda: datetime(2024, 1, 2, 12, 30, tzinfo=resolvers.KST))
+    r = resolvers.find_empty_room(STORE)
+    assert r["intent"] == "find_empty_room"
+    assert course["poi_id"] not in {c["poi_id"] for c in r["candidates"]}
+
+
+def test_find_empty_room_keyword_fallback():
+    with TestClient(app) as c:
+        r = c.post("/query", json={"text": "지금 빈 강의실 어디야"}).json()
+        assert r["intent"] == "find_empty_room"
+
+
+def test_professor_in_class_flag(monkeypatch):
+    course = _course("선형대수", "백경준")  # 화 12:00-13:30
+
+    monkeypatch.setattr(resolvers, "_now_kst", lambda: datetime(2024, 1, 2, 12, 30, tzinfo=resolvers.KST))
+    assert resolvers.find_professor_office(STORE, course["professor"])["in_class"] is True
+
+    monkeypatch.setattr(resolvers, "_now_kst", lambda: datetime(2024, 1, 2, 15, 0, tzinfo=resolvers.KST))
+    assert resolvers.find_professor_office(STORE, course["professor"])["in_class"] is False
 
 
 def _fake_gemini_interaction(name, arguments):
