@@ -52,12 +52,12 @@ def test_professor_query_newly_scraped():
 
 
 def test_class_query_ambiguous_returns_clarify():
-    # courses.csv에 "선형대수"가 001(백경준)/002(박태순) 두 분반 -> 교수/분반 언급 없으면 되물어야 함
+    # "선형대수"는 여러 학과·교수·분반이 개설 -> 교수/분반 언급 없으면 되물어야 함
     with TestClient(app) as c:
         r = c.post("/query", json={"text": "선형대수 어디서 해"}).json()
         assert r["intent"] == "clarify"
-        assert len(r["candidates"]) == 2
-        assert {cand["professor"] for cand in r["candidates"]} == {"백경준", "박태순"}
+        assert len({cand["poi_id"] for cand in r["candidates"]}) > 1
+        assert {"백경준", "박태순"} <= {cand["professor"] for cand in r["candidates"]}
 
 
 def test_find_class_filters_by_professor():
@@ -67,9 +67,11 @@ def test_find_class_filters_by_professor():
 
 
 def test_find_class_filters_by_section():
-    r = resolvers.find_class(STORE, "선형대수", section="001")
+    # 학수번호(분반)는 학과마다 재사용되므로 section만으론 못 좁히고 교수명과 함께 줘야 특정됨.
+    # 유영환 001분반은 주 2회(요일별로 행이 나뉨) 수업이지만 같은 강의실이라 바로 특정돼야 함.
+    r = resolvers.find_class(STORE, "선형대수", professor="유영환", section="001")
     assert r["intent"] == "find_class"
-    assert r["destination"]["poi_id"] == _poi_id("센B112")
+    assert r["destination"]["poi_id"] == _poi_id("센B206")
 
 
 def test_facility_query_returns_candidates():

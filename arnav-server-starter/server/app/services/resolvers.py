@@ -63,7 +63,8 @@ def find_class(store, course, professor=None, section=None, time=None, current_n
     if not matches:
         return unknown(f"'{course}' 강의를 찾지 못했어요.")
 
-    if len(matches) > 1:
+    # 주 2회 이상 수업은 요일별로 행이 나뉘어 있을 뿐 같은 강의실이면 특정된 것 (중복 clarify 방지)
+    if len({m["poi_id"] for m in matches}) > 1:
         return clarify_class(store, course, matches)
 
     c = matches[0]
