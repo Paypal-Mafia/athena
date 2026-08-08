@@ -47,6 +47,9 @@ class EnrollView(APIView):
 
     def post(self, request, class_id):
         offering = get_object_or_404(ClassOffering, id=class_id)
+        if (offering.year, offering.semester) != settings.CURRENT_SEMESTER:
+            return Response({"detail": "현재 학기 수업만 등록할 수 있습니다."},
+                            status=status.HTTP_400_BAD_REQUEST)
         _, created = Enrollment.objects.get_or_create(
             user=request.user, class_offering=offering
         )

@@ -77,3 +77,16 @@ def test_unenroll_without_enrollment_is_404(auth_client, offering):
     response = auth_client.delete(f"/api/classes/{offering.id}/enroll")
 
     assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_enrolling_past_semester_offering_is_rejected(auth_client):
+    past = ClassOffering.objects.create(
+        year=2025, semester="2학기", course_code="011839", section="001",
+        dept="컴퓨터공학과", name="세종인을위한전공탐색",
+    )
+
+    response = auth_client.post(f"/api/classes/{past.id}/enroll")
+
+    assert response.status_code == 400
+    assert Enrollment.objects.count() == 0

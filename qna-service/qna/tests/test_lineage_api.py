@@ -93,3 +93,16 @@ def test_related_questions_rejects_invalid_week(
     )
 
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_question_detail_readable_via_lineage(
+    auth_client, offering, enrollment, last_year_offering, last_year_questions
+):
+    """지난 학기 질문 목록이 준 ID는 상세로도 열린다 (직접 수강 불필요)."""
+    question_id = last_year_questions[3].id
+
+    response = auth_client.get(f"/api/questions/{question_id}")
+
+    assert response.status_code == 200
+    assert response.json()["week"] == 3

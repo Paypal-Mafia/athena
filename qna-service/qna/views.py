@@ -52,7 +52,8 @@ class QuestionDetailView(APIView):
             Question.objects.select_related("author", "answer", "class_offering"),
             id=question_id,
         )
-        require_enrollment(request.user, question.class_offering_id)
+        # 상세는 related-questions가 노출하는 ID도 열 수 있어야 하므로 계보 게이트를 쓴다.
+        require_lineage_enrollment(request.user, question.class_offering_id)
         return Response(QuestionSerializer(question).data)
 
 
