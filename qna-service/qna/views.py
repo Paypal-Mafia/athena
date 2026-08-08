@@ -67,7 +67,10 @@ class RelatedQuestionsView(APIView):
 
         week = request.query_params.get("week")
         if week:
-            questions = questions.filter(week=week)
+            if not week.isdigit():
+                return Response({"detail": "week는 1~16 사이 정수여야 합니다."},
+                                status=status.HTTP_400_BAD_REQUEST)
+            questions = questions.filter(week=int(week))
 
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(questions, request)

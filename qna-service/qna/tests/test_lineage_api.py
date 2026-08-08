@@ -81,3 +81,14 @@ def test_related_questions_ignores_other_dept_with_same_course_code(
     response = auth_client.get(f"/api/classes/{other_dept.id}/related-questions")
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_related_questions_rejects_non_integer_week(
+    auth_client, offering, enrollment, last_year_offering, last_year_questions
+):
+    response = auth_client.get(
+        f"/api/classes/{last_year_offering.id}/related-questions", {"week": "abc"}
+    )
+
+    assert response.status_code == 400
