@@ -34,9 +34,13 @@ def test_login_then_logout(client, user):
     }, format="json")
     assert login.status_code == 200
     assert login.json()["name"] == "서현정"
+    # 로그인이 실제로 세션을 열었다
+    assert client.session.get("_auth_user_id") == str(user.pk)
 
     logout = client.post("/api/auth/logout")
     assert logout.status_code == 204
+    # 로그아웃이 실제로 세션을 닫았다
+    assert "_auth_user_id" not in client.session
 
 
 @pytest.mark.django_db
