@@ -38,12 +38,17 @@ def _call_model(prompt):
 
 
 def generate_answer(class_offering, question_text, week):
-    """답변 문자열 또는 None. 예외를 밖으로 던지지 않는다."""
+    """답변 문자열 또는 None. LLM 호출 실패는 예외를 밖으로 던지지 않는다.
+
+    프롬프트 구성 단계의 오류는 호출부 버그이므로 그대로 전파된다 —
+    LLM 장애로 위장되면 디버깅이 안 된다.
+    """
     if not os.environ.get("GEMINI_API_KEY"):
         logger.info("GEMINI_API_KEY가 없어 답변을 생성하지 않는다.")
         return None
+    prompt = build_prompt(class_offering, question_text, week)
     try:
-        text = _call_model(build_prompt(class_offering, question_text, week))
+        text = _call_model(prompt)
     except Exception:
         logger.exception("답변 생성 실패 — 질문만 저장한다.")
         return None

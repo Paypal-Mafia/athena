@@ -49,3 +49,11 @@ def test_blank_model_output_becomes_none(offering, monkeypatch):
     monkeypatch.setattr(answer_service, "_call_model", lambda prompt: "   ")
 
     assert answer_service.generate_answer(offering, "질문", 3) is None
+
+
+def test_prompt_building_errors_are_not_masked(monkeypatch):
+    """프롬프트 구성 오류(호출부 버그)는 LLM 실패로 위장되지 않고 전파된다."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    with pytest.raises(AttributeError):
+        answer_service.generate_answer(None, "질문", 3)
