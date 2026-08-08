@@ -2377,3 +2377,24 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 - Railway 서비스 ② 생성, Postgres 연결, Watch Paths
 - **CSRF 처리** — DRF `SessionAuthentication`은 POST에 CSRF 토큰을 요구한다. 테스트의 `APIClient`는 이를 검사하지 않으므로 이 계획에서는 드러나지 않는다. 프론트엔드에서 `X-CSRFToken` 헤더를 보내야 한다
 - 설계 문서 §13의 열린 질문 3개 (`dockerfilePath` 하위 경로, 서비스 ① Watch Paths, 2026-2학기 실제 개강일)
+
+### 최종 리뷰 인계 (2026-08-09, 구현 완료 시점 기록)
+
+구현이 끝나고 전체 브랜치 리뷰 + 픽스 웨이브(61 passed)까지 마친 상태에서, 다음 계획이 알아야 할 것들.
+
+**프론트 계약**
+- 목록 응답이 두 형태다: `search`/`mine`/`related-offerings`는 **bare array**, `questions`/`related-questions`는 **페이지네이션 객체** `{count,next,previous,results}`. 설계 §5는 questions에만 페이지네이션을 요구했고 구현이 그대로다 — 프론트가 설계 문서만 보고 짜면 걸린다
+- CSRF: 로그인 응답이 `csrftoken` 쿠키를 굽는다. 이후 모든 인증 POST에 쿠키 값을 `X-CSRFToken` 헤더로 보낼 것. `test_csrf_flow_like_a_real_browser`(accounts)가 이 계약을 증명한다
+- URL에 trailing slash 없음 — `/api/classes/mine/`은 404다. 프론트 fetch 경로를 정확히 맞출 것
+- 질문 `content`는 2000자 제한(400). 주차는 1~16 밖이면 400
+
+**배포 시 주의**
+- Railway Root Directory를 `qna-service`로 잡으면 **시드 엑셀이 빌드 컨텍스트에서 빠진다** — 루트 컨텍스트 + `dockerfilePath` (안 되면 루트 `Dockerfile.qna`)
+- `CSRF_TRUSTED_ORIGINS` 환경변수는 콤마 뒤 공백 없이 (현재 파싱이 strip을 안 한다)
+- `SECURE_PROXY_SSL_HEADER`가 무조건 설정돼 있다 — Railway처럼 프록시가 헤더를 소유하는 환경 전제. 다른 배포 경로를 쓰게 되면 재검토
+- Railway에서 `DJANGO_SECRET_KEY` 누락 시 부팅이 ImproperlyConfigured로 죽는다 (의도된 동작 — 조용한 폴백 방지)
+- 배포 직후 **실 Gemini 스모크 테스트 1회** 필수: 키 오류·모델명 오타·리전 제한은 전부 "답변 준비 중"으로만 보여서 무키 상태와 구분이 안 된다
+
+**수용한 한계 (설계 §12에 반영됨)**
+- 수강등록은 자기신고제. 등록 가능 대상을 현재 학기로 제한해 과거 학기 열람 우회만 막았다
+- 질문 상세(`/api/questions/{id}`)의 거부 경로는 형제 엔드포인트 테스트로만 간접 증명된다 (같은 게이트 함수 공유)
