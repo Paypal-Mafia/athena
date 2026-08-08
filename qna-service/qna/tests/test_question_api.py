@@ -75,6 +75,16 @@ def test_questions_are_listed_newest_first(auth_client, offering, enrollment, us
 
 
 @pytest.mark.django_db
+def test_overlong_question_is_rejected(auth_client, offering, enrollment):
+    response = auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "가" * 2001, "week": 3,
+    }, format="json")
+
+    assert response.status_code == 400
+    assert Question.objects.count() == 0
+
+
+@pytest.mark.django_db
 def test_question_detail_includes_author_name(auth_client, offering, enrollment, user):
     question = Question.objects.create(
         class_offering=offering, author=user, week=3, content="질문 내용"

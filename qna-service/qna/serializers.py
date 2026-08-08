@@ -18,5 +18,5 @@ class QuestionSerializer(serializers.ModelSerializer):
 
 
 class QuestionCreateSerializer(serializers.Serializer):
-    content = serializers.CharField()
+    content = serializers.CharField(max_length=2000)
     week = serializers.IntegerField(min_value=MIN_WEEK, max_value=MAX_WEEK)

@@ -29,7 +29,10 @@ def _call_model(prompt):
     """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다."""
     from google import genai
 
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = genai.Client(
+        api_key=os.environ["GEMINI_API_KEY"],
+        http_options={"timeout": 30_000},  # ms — 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다
+    )
     response = client.models.generate_content(
         model=os.environ.get("QNA_MODEL", DEFAULT_MODEL),
         contents=prompt,
