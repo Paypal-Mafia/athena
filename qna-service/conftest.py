@@ -41,3 +41,12 @@ def enrollment(user, offering):
     from classes.models import Enrollment
 
     return Enrollment.objects.create(user=user, class_offering=offering)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_llm(monkeypatch):
+    """개발자 .env의 GEMINI_API_KEY가 테스트로 새어들지 않게 한다.
+
+    키가 필요한 테스트는 본문에서 setenv로 덮어쓴다 — autouse가 먼저 돌므로 안전.
+    """
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
