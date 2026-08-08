@@ -46,3 +46,22 @@ class ClassOffering(models.Model):
                 .filter(course_code=self.course_code, dept=self.dept)
                 .exclude(id=self.id)
                 .order_by("-year", "-semester"))
+
+
+class Enrollment(models.Model):
+    """어떤 학생이 어떤 강좌를 듣는지."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="enrollments")
+    class_offering = models.ForeignKey(ClassOffering, on_delete=models.CASCADE,
+                                       related_name="enrollments")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "수강등록"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "class_offering"], name="uniq_enrollment")
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} → {self.class_offering}"

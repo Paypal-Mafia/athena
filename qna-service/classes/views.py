@@ -1,0 +1,63 @@
+from django.conf import settings
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import ClassOffering, Enrollment
+from .serializers import ClassOfferingSerializer
+
+
+def current_semester_queryset():
+    year, semester = settings.CURRENT_SEMESTER
+    return ClassOffering.objects.filter(year=year, semester=semester)
+
+
+class ClassSearchView(APIView):
+    """과목명 또는 학수번호로 현재 학기 카탈로그를 찾는다."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        query = (request.query_params.get("q") or "").strip()
+        if not query:
+            return Response([])
+        found = current_semester_queryset().filter(
+            Q(name__icontains=query) | Q(course_code__startswith=query)
+        ).order_by("name", "section")[:50]
+        return Response(ClassOfferingSerializer(found, many=True).data)
+
+
+class MyClassesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        year, semester = settings.CURRENT_SEMESTER
+        mine = ClassOffering.objects.filter(
+            enrollments__user=request.user, year=year, semester=semester,
+        ).order_by("name")
+        return Response(ClassOfferingSerializer(mine, many=True).data)
+
+
+class EnrollView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, class_id):
+        offering = get_object_or_404(ClassOffering, id=class_id)
+        _, created = Enrollment.objects.get_or_create(
+            user=request.user, class_offering=offering
+        )
+        if not created:
+            return Response({"detail": "이미 등록한 수업입니다."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(ClassOfferingSerializer(offering).data,
+                        status=status.HTTP_201_CREATED)
+
+    def delete(self, request, class_id):
+        enrollment = get_object_or_404(
+            Enrollment, user=request.user, class_offering_id=class_id
+        )
+        enrollment.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
