@@ -1,9 +1,7 @@
+from classes.services.semester import MAX_WEEK, MIN_WEEK
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-
-MIN_WEEK = 1
-MAX_WEEK = 16
 
 
 class Question(models.Model):

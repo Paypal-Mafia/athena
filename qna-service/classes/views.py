@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from .models import ClassOffering, Enrollment
 from .serializers import ClassOfferingSerializer
+from .services.semester import current_week
 
 
 def current_semester_queryset():
@@ -71,3 +72,11 @@ class RelatedOfferingsView(APIView):
         return Response(
             ClassOfferingSerializer(offering.related_offerings(), many=True).data
         )
+
+
+class CurrentSemesterView(APIView):
+    """프론트가 질문 폼의 주차 초기값을 채울 때 쓴다."""
+
+    def get(self, request):
+        year, semester = settings.CURRENT_SEMESTER
+        return Response({"year": year, "semester": semester, "week": current_week()})
