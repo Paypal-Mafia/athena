@@ -84,11 +84,12 @@ def test_related_questions_ignores_other_dept_with_same_course_code(
 
 
 @pytest.mark.django_db
-def test_related_questions_rejects_non_integer_week(
-    auth_client, offering, enrollment, last_year_offering, last_year_questions
+@pytest.mark.parametrize("bad_week", ["abc", "²", "0", "17"])
+def test_related_questions_rejects_invalid_week(
+    auth_client, offering, enrollment, last_year_offering, last_year_questions, bad_week
 ):
     response = auth_client.get(
-        f"/api/classes/{last_year_offering.id}/related-questions", {"week": "abc"}
+        f"/api/classes/{last_year_offering.id}/related-questions", {"week": bad_week}
     )
 
     assert response.status_code == 400

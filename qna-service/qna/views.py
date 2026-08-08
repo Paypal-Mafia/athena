@@ -4,7 +4,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Answer, Question
+from .models import MAX_WEEK, MIN_WEEK, Answer, Question
 from .permissions import require_enrollment, require_lineage_enrollment
 from .serializers import QuestionCreateSerializer, QuestionSerializer
 from .services.answer import generate_answer
@@ -67,10 +67,15 @@ class RelatedQuestionsView(APIView):
 
         week = request.query_params.get("week")
         if week:
-            if not week.isdigit():
+            try:
+                week_number = int(week)
+            except ValueError:
                 return Response({"detail": "week는 1~16 사이 정수여야 합니다."},
                                 status=status.HTTP_400_BAD_REQUEST)
-            questions = questions.filter(week=int(week))
+            if not MIN_WEEK <= week_number <= MAX_WEEK:
+                return Response({"detail": "week는 1~16 사이 정수여야 합니다."},
+                                status=status.HTTP_400_BAD_REQUEST)
+            questions = questions.filter(week=week_number)
 
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(questions, request)
