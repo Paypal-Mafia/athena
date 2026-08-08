@@ -10,6 +10,7 @@
 """
 import openpyxl
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from classes.models import ClassOffering
 
@@ -52,25 +53,36 @@ class Command(BaseCommand):
 
         created_count = 0
         updated_count = 0
-        for row in rows:
-            if not any(row):
-                continue
-            _, created = ClassOffering.objects.update_or_create(
-                year=year,
-                semester=semester,
-                course_code=row[index[COL_COURSE_CODE]],
-                section=row[index[COL_SECTION]],
-                dept=row[index[COL_DEPT]],
-                defaults={
-                    "name": row[index[COL_NAME]],
-                    "professor": row[professor_at] or "",
-                    "schedule": row[index[COL_SCHEDULE]] or "" if COL_SCHEDULE in index else "",
-                    "room": row[index[COL_ROOM]] or "" if COL_ROOM in index else "",
-                },
-            )
-            if created:
-                created_count += 1
-            else:
-                updated_count += 1
+        skipped_count = 0
 
-        self.stdout.write(f"생성 {created_count}건, 갱신 {updated_count}건")
+        with transaction.atomic():
+            for row in rows:
+                if not any(row):
+                    continue
+                required_values = [row[index[COL_COURSE_CODE]], row[index[COL_SECTION]],
+                                   row[index[COL_DEPT]], row[index[COL_NAME]]]
+                if any(value is None or not str(value).strip() for value in required_values):
+                    skipped_count += 1
+                    continue
+                _, created = ClassOffering.objects.update_or_create(
+                    year=year,
+                    semester=semester,
+                    course_code=row[index[COL_COURSE_CODE]],
+                    section=row[index[COL_SECTION]],
+                    dept=row[index[COL_DEPT]],
+                    defaults={
+                        "name": row[index[COL_NAME]],
+                        "professor": row[professor_at] or "",
+                        "schedule": row[index[COL_SCHEDULE]] or "" if COL_SCHEDULE in index else "",
+                        "room": row[index[COL_ROOM]] or "" if COL_ROOM in index else "",
+                    },
+                )
+                if created:
+                    created_count += 1
+                else:
+                    updated_count += 1
+
+        summary = f"생성 {created_count}건, 갱신 {updated_count}건"
+        if skipped_count:
+            summary += f", 건너뜀 {skipped_count}건 (필수 칸 비어있음)"
+        self.stdout.write(summary)
