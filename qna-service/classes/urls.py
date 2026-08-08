@@ -1,9 +1,10 @@
 from django.urls import path
 
-from .views import ClassSearchView, EnrollView, MyClassesView
+from .views import ClassSearchView, EnrollView, MyClassesView, RelatedOfferingsView
 
 urlpatterns = [
     path("search", ClassSearchView.as_view()),
     path("mine", MyClassesView.as_view()),
     path("<int:class_id>/enroll", EnrollView.as_view()),
+    path("<int:class_id>/related-offerings", RelatedOfferingsView.as_view()),
 ]

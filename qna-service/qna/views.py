@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Answer, Question
-from .permissions import require_enrollment
+from .permissions import require_enrollment, require_lineage_enrollment
 from .serializers import QuestionCreateSerializer, QuestionSerializer
 from .services.answer import generate_answer
 
@@ -54,3 +54,23 @@ class QuestionDetailView(APIView):
         )
         require_enrollment(request.user, question.class_offering_id)
         return Response(QuestionSerializer(question).data)
+
+
+class RelatedQuestionsView(APIView):
+    """같은 계보의 지난 학기 질문. 읽기 전용, week로 거를 수 있다."""
+
+    def get(self, request, class_id):
+        offering = require_lineage_enrollment(request.user, class_id)
+        questions = (Question.objects
+                     .filter(class_offering=offering)
+                     .select_related("author", "answer"))
+
+        week = request.query_params.get("week")
+        if week:
+            questions = questions.filter(week=week)
+
+        paginator = PageNumberPagination()
+        page = paginator.paginate_queryset(questions, request)
+        return paginator.get_paginated_response(
+            QuestionSerializer(page, many=True).data
+        )

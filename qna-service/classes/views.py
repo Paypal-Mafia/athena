@@ -61,3 +61,13 @@ class EnrollView(APIView):
         )
         enrollment.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RelatedOfferingsView(APIView):
+    """같은 과목(학수번호+학과)의 다른 학기 목록."""
+
+    def get(self, request, class_id):
+        offering = get_object_or_404(ClassOffering, id=class_id)
+        return Response(
+            ClassOfferingSerializer(offering.related_offerings(), many=True).data
+        )
