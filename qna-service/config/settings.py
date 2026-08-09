@@ -72,6 +72,11 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # SessionAuthentication은 WWW-Authenticate 헤더가 없어 DRF가 인증 실패를
+    # 403으로 내려준다. 그 상태코드만 401로 정정해, 진짜 권한 거부
+    # (PermissionDenied, 예: 수강 미등록)의 403과 구분되게 한다.
+    # 자세한 이유는 config/exception_handler.py 참고.
+    "EXCEPTION_HANDLER": "config.exception_handler.custom_exception_handler",
 }
 
 # "현재 학기"는 이 값 하나로만 정의한다. 날짜로 추론하지 않는다.

@@ -84,6 +84,7 @@ def test_me_returns_current_account(user):
 
 @pytest.mark.django_db
 def test_me_requires_login(client):
+    """비로그인 요청은 401이어야 한다 — 403은 권한 거부(PermissionDenied)의 몫이다."""
     response = client.get("/api/auth/me")
 
-    assert response.status_code in (401, 403)
+    assert response.status_code == 401
