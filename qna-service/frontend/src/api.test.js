@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, flattenErrors } from "./api";
+import { api, ApiError, flattenErrors, setUnauthorizedHandler } from "./api";
 
 const ok = (data) =>
   Promise.resolve(new Response(JSON.stringify(data), { status: 200 }));
@@ -85,6 +85,78 @@ describe("api", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(502);
     expect(flattenErrors(err.data)).toContain("Bad Gateway");
+  });
+});
+
+describe("세션 만료 훅 (setUnauthorizedHandler)", () => {
+  beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setUnauthorizedHandler(null); // 다음 테스트로 핸들러가 새지 않게
+  });
+
+  it("보통 엔드포인트의 403은 등록된 핸들러를 부른다", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetch.mockReturnValue(Promise.resolve(new Response(
+      JSON.stringify({ detail: "자격 인증데이터가 제공되지 않았습니다." }), { status: 403 })));
+
+    await api("GET", "/classes/mine").catch(() => {});
+
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("보통 엔드포인트의 401도 핸들러를 부른다", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetch.mockReturnValue(Promise.resolve(new Response(null, { status: 401 })));
+
+    await api("GET", "/classes/7/questions").catch(() => {});
+
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("로그인 실패(401/403)는 핸들러를 부르지 않는다 — 안 그러면 실패한 로그인이 상태를 반복 초기화한다", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetch.mockReturnValue(Promise.resolve(new Response(
+      JSON.stringify({ detail: "학번 또는 비밀번호가 올바르지 않습니다." }), { status: 401 })));
+
+    await api("POST", "/auth/login", { student_id: "x", password: "y" }).catch(() => {});
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("가입 실패(403)도 핸들러를 부르지 않는다", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetch.mockReturnValue(Promise.resolve(new Response(
+      JSON.stringify({ detail: "이미 가입된 학번입니다." }), { status: 403 })));
+
+    await api("POST", "/auth/signup", { student_id: "x", password: "y", name: "z" }).catch(() => {});
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("/auth/me의 403(비로그인 방문자)은 정상이므로 핸들러를 부르지 않는다", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetch.mockReturnValue(Promise.resolve(new Response(
+      JSON.stringify({ detail: "자격 인증데이터가 제공되지 않았습니다." }), { status: 403 })));
+
+    await api("GET", "/auth/me").catch(() => {});
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("성공 응답에서는 핸들러를 부르지 않는다", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetch.mockReturnValue(ok({}));
+
+    await api("GET", "/classes/mine");
+
+    expect(handler).not.toHaveBeenCalled();
   });
 });
 

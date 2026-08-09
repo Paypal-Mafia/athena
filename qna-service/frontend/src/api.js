@@ -17,6 +17,21 @@ function csrfToken() {
   return match ? match[1] : null;
 }
 
+// 세션이 끊긴 뒤(만료·다른 탭 로그아웃·서버 재배포로 세션 스토어 초기화) 앱을
+// 로그인 화면으로 되돌리는 훅. api.js는 라우터를 모르므로 콜백만 부르고,
+// 실제로 me를 지우고 리다이렉트하는 일은 AuthProvider가 한다.
+let onUnauthorized = null;
+
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler;
+}
+
+// 이 경로들의 401/403은 "세션이 끊겼다"가 아니라 정상적인 실패 응답이다:
+// 로그인/가입은 잘못된 자격 증명을 401/403으로 돌려줄 수 있고, /auth/me는
+// 비로그인 방문자에게 403이 정상이며 AuthProvider가 이미 직접 처리한다.
+// 여기서 전역 핸들러를 태우면 로그인 실패가 상태를 반복해서 지우는 루프가 된다.
+const AUTH_ENDPOINTS = new Set(["/auth/login", "/auth/signup", "/auth/me"]);
+
 export async function api(method, path, body) {
   // 파일 업로드는 multipart라 직렬화하면 안 된다. 경계 문자열은 브라우저가
   // 정하므로 Content-Type도 직접 달지 않는다 — 달면 multipart가 깨진다.
@@ -42,7 +57,12 @@ export async function api(method, path, body) {
       data = text; // HTML 에러 페이지 등 — 원문을 그대로 담는다 (flattenErrors가 문자열 처리)
     }
   }
-  if (!response.ok) throw new ApiError(response.status, data);
+  if (!response.ok) {
+    if ((response.status === 401 || response.status === 403) && !AUTH_ENDPOINTS.has(path)) {
+      onUnauthorized?.();
+    }
+    throw new ApiError(response.status, data);
+  }
   return data;
 }
 

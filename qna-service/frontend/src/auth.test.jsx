@@ -12,9 +12,10 @@ vi.mock("./api", () => ({
     constructor(status, data) { super(); this.status = status; this.data = data; }
   },
   flattenErrors: (d) => (d && d.detail) || "요청이 실패했어요.",
+  setUnauthorizedHandler: vi.fn(),
 }));
 
-import { api } from "./api";
+import { api, setUnauthorizedHandler } from "./api";
 import App from "./App";
 import { AuthProvider, useAuth } from "./auth";
 
@@ -109,6 +110,25 @@ describe("AuthProvider / useAuth", () => {
       expect(screen.getByText("me:서현정")).toBeInTheDocument());
     expect(api).toHaveBeenCalledWith("POST", "/auth/signup",
       { student_id: "20211234", password: "pw1234", name: "서현정" });
+  });
+
+  it("세션이 도중에 끊기면(api.js의 전역 401/403 콜백) me를 비운다", async () => {
+    api.mockImplementation((method, path) =>
+      path === "/auth/me"
+        ? Promise.resolve({ student_id: "20211234", name: "서현정" })
+        : Promise.reject(new Error(`unexpected call ${method} ${path}`)));
+
+    render(<AuthProvider><Probe /></AuthProvider>);
+    await waitFor(() =>
+      expect(screen.getByText("로그인됨:서현정")).toBeInTheDocument());
+
+    // api.js가 세션 만료를 발견하면 등록된 핸들러를 부른다 — 여기서는 그 등록이
+    // 실제로 me를 지우는 함수인지를 직접 호출해 검증한다.
+    expect(setUnauthorizedHandler).toHaveBeenCalledWith(expect.any(Function));
+    const registeredHandler = setUnauthorizedHandler.mock.calls.at(-1)[0];
+    registeredHandler();
+
+    await waitFor(() => expect(screen.getByText("비로그인")).toBeInTheDocument());
   });
 });
 
