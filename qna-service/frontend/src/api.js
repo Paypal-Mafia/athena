@@ -26,10 +26,11 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
-// 이 경로들의 401/403은 "세션이 끊겼다"가 아니라 정상적인 실패 응답이다:
-// 로그인/가입은 잘못된 자격 증명을 401/403으로 돌려줄 수 있고, /auth/me는
-// 비로그인 방문자에게 403이 정상이며 AuthProvider가 이미 직접 처리한다.
-// 여기서 전역 핸들러를 태우면 로그인 실패가 상태를 반복해서 지우는 루프가 된다.
+// 이 경로들의 401(/403, 방어적으로 함께 제외)은 "세션이 끊겼다"가 아니라
+// 정상적인 실패 응답이다: 로그인/가입은 잘못된 자격 증명을 401/403으로 돌려줄
+// 수 있고, /auth/me는 비로그인 방문자에게 401이 정상이며 AuthProvider가 이미
+// 직접 처리한다. 여기서 전역 핸들러를 태우면 로그인 실패가 상태를 반복해서
+// 지우는 루프가 된다.
 const AUTH_ENDPOINTS = new Set(["/auth/login", "/auth/signup", "/auth/me"]);
 
 export async function api(method, path, body) {
@@ -58,7 +59,12 @@ export async function api(method, path, body) {
     }
   }
   if (!response.ok) {
-    if ((response.status === 401 || response.status === 403) && !AUTH_ENDPOINTS.has(path)) {
+    // 403은 여기서 로그아웃시키지 않는다 — 이 백엔드는 "수강 중인 수업만 볼 수
+    // 있습니다" 같은 권한 거부(PermissionDenied)도 403으로 내려준다. 세션이
+    // 실제로 끊겼을 때는 config/exception_handler.py가 401로 정규화해 돌려주므로,
+    // 로그아웃 트리거는 401 하나로 좁힌다. AUTH_ENDPOINTS 제외는 그래도
+    // 안전망으로 남겨둔다.
+    if (response.status === 401 && !AUTH_ENDPOINTS.has(path)) {
       onUnauthorized?.();
     }
     throw new ApiError(response.status, data);

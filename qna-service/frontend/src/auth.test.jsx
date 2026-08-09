@@ -112,7 +112,7 @@ describe("AuthProvider / useAuth", () => {
       { student_id: "20211234", password: "pw1234", name: "서현정" });
   });
 
-  it("세션이 도중에 끊기면(api.js의 전역 401/403 콜백) me를 비운다", async () => {
+  it("세션이 도중에 끊기면(api.js의 전역 401 콜백) me를 비운다", async () => {
     api.mockImplementation((method, path) =>
       path === "/auth/me"
         ? Promise.resolve({ student_id: "20211234", name: "서현정" })
@@ -122,8 +122,10 @@ describe("AuthProvider / useAuth", () => {
     await waitFor(() =>
       expect(screen.getByText("로그인됨:서현정")).toBeInTheDocument());
 
-    // api.js가 세션 만료를 발견하면 등록된 핸들러를 부른다 — 여기서는 그 등록이
-    // 실제로 me를 지우는 함수인지를 직접 호출해 검증한다.
+    // api.js가 세션 만료(401)를 발견하면 등록된 핸들러를 부른다 — 여기서는 그
+    // 등록이 실제로 me를 지우는 함수인지를 직접 호출해 검증한다. 403(권한
+    // 거부)은 api.js가 애초에 이 핸들러를 부르지 않으므로 여기서 재현할 대상이
+    // 아니다 — 그 경계는 api.test.js가 검증한다.
     expect(setUnauthorizedHandler).toHaveBeenCalledWith(expect.any(Function));
     const registeredHandler = setUnauthorizedHandler.mock.calls.at(-1)[0];
     registeredHandler();

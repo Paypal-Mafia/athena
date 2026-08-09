@@ -95,18 +95,18 @@ describe("세션 만료 훅 (setUnauthorizedHandler)", () => {
     setUnauthorizedHandler(null); // 다음 테스트로 핸들러가 새지 않게
   });
 
-  it("보통 엔드포인트의 403은 등록된 핸들러를 부른다", async () => {
+  it("보통 엔드포인트의 403은 핸들러를 부르지 않는다 — 수강 미등록 등 권한 거부일 수 있다 (회귀 테스트)", async () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
     fetch.mockReturnValue(Promise.resolve(new Response(
-      JSON.stringify({ detail: "자격 인증데이터가 제공되지 않았습니다." }), { status: 403 })));
+      JSON.stringify({ detail: "수강 중인 수업만 볼 수 있습니다." }), { status: 403 })));
 
-    await api("GET", "/classes/mine").catch(() => {});
+    await api("GET", "/classes/1/questions").catch(() => {});
 
-    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).not.toHaveBeenCalled();
   });
 
-  it("보통 엔드포인트의 401도 핸들러를 부른다", async () => {
+  it("보통 엔드포인트의 401은 핸들러를 부른다 — 세션 만료", async () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
     fetch.mockReturnValue(Promise.resolve(new Response(null, { status: 401 })));
@@ -138,11 +138,11 @@ describe("세션 만료 훅 (setUnauthorizedHandler)", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it("/auth/me의 403(비로그인 방문자)은 정상이므로 핸들러를 부르지 않는다", async () => {
+  it("/auth/me의 401(비로그인 방문자)은 정상이므로 핸들러를 부르지 않는다", async () => {
     const handler = vi.fn();
     setUnauthorizedHandler(handler);
     fetch.mockReturnValue(Promise.resolve(new Response(
-      JSON.stringify({ detail: "자격 인증데이터가 제공되지 않았습니다." }), { status: 403 })));
+      JSON.stringify({ detail: "자격 인증데이터가 제공되지 않았습니다." }), { status: 401 })));
 
     await api("GET", "/auth/me").catch(() => {});
 
