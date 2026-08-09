@@ -1,0 +1,21 @@
+# Railway 서비스 ②(Q&A) — 컨텍스트는 레포 루트여야 한다:
+# 시드 엑셀이 arnav-server-starter/data/seed/ 에 있기 때문 (설계 §3.2).
+FROM node:22-slim AS frontend
+WORKDIR /app
+COPY qna-service/frontend/package.json qna-service/frontend/package-lock.json ./
+RUN npm ci
+COPY qna-service/frontend ./
+RUN npm run build
+
+FROM python:3.11-slim
+WORKDIR /app
+COPY qna-service/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY qna-service .
+# 학기 시작 시 1회 실행용: railway에서
+#   python manage.py import_official_timetable "/seed/<파일명>.xlsx" --year 2026 --semester 2학기
+COPY arnav-server-starter/data/seed /seed
+COPY --from=frontend /app/dist ./frontend/dist
+RUN python manage.py collectstatic --noinput
+
+CMD ["sh", "-c", "python manage.py migrate && gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2"]
