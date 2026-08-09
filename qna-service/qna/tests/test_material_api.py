@@ -117,3 +117,102 @@ def test_listing_my_uploaded_weeks(auth_client, offering, enrollment, user, make
     assert response.status_code == 200
     assert [row["week"] for row in response.json()] == [3, 7]
     assert [row["page_count"] for row in response.json()] == [1, 2]
+
+
+@pytest.mark.django_db
+def test_upload_stores_original_pdf_and_still_extracts_text(
+    auth_client, offering, enrollment, user, make_pdf
+):
+    """원본을 남기기로 했다고 텍스트 추출 경로가 깨지면 안 된다."""
+    pdf_bytes = make_pdf(["Priority queue", "Selection sort"])
+    response = _upload(auth_client, offering.id, pdf_bytes)
+
+    assert response.status_code == 201
+    assert response.json()["page_count"] == 2
+
+    material = ClassMaterial.material_for(user, offering, week=5)
+    assert "Priority queue" in material.page_text(1)
+    assert bytes(material.original_pdf) == pdf_bytes
+
+
+@pytest.mark.django_db
+def test_material_detail_exposes_file_url_when_stored(
+    auth_client, offering, enrollment, user, make_pdf
+):
+    """프론트가 PDF 뷰어와 텍스트 뷰어 중 고를 수 있도록 has_file/file_url을 내려준다."""
+    _upload(auth_client, offering.id, make_pdf(["First"]))
+
+    response = auth_client.get(f"/api/classes/{offering.id}/materials/5")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["has_file"] is True
+    assert body["file_url"] == f"/api/classes/{offering.id}/materials/5/file"
+    # 원본 바이트는 detail 응답에 담기지 않는다.
+    assert "original_pdf" not in body
+
+
+@pytest.mark.django_db
+def test_owner_can_download_original_pdf(auth_client, offering, enrollment, user, make_pdf):
+    pdf_bytes = make_pdf(["Priority queue"])
+    _upload(auth_client, offering.id, pdf_bytes, name="5주차.pdf")
+
+    response = auth_client.get(f"/api/classes/{offering.id}/materials/5/file")
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert "filename*=UTF-8''" in response["Content-Disposition"]
+    assert response.content == pdf_bytes
+
+
+@pytest.mark.django_db
+def test_someone_elses_material_file_is_not_downloadable(
+    offering, enrollment, user, other_user, make_pdf
+):
+    """다른 사람이 같은 주차에 올린 원본은 나에게 내려오지 않는다."""
+    from classes.models import Enrollment
+    from rest_framework.test import APIClient
+
+    ClassMaterial.objects.create(
+        owner=other_user, class_offering=offering, week=5,
+        filename="theirs.pdf", pages={"1": "남의 자료"},
+        original_pdf=b"%PDF-1.4 fake",
+    )
+    Enrollment.objects.create(user=other_user, class_offering=offering)
+
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.get(f"/api/classes/{offering.id}/materials/5/file")
+
+    assert response.status_code in (403, 404)
+    assert response.content != b"%PDF-1.4 fake"
+
+
+@pytest.mark.django_db
+def test_material_without_stored_file_gives_404_on_file_route(
+    auth_client, offering, enrollment, user
+):
+    """텍스트만 있고 원본이 없는 (예전) 행은 파일 라우트에서 404, 텍스트 라우트는 그대로 동작."""
+    ClassMaterial.objects.create(
+        owner=user, class_offering=offering, week=5,
+        filename="옛날자료.pdf", pages={"1": "옛날 텍스트"},
+    )
+
+    file_response = auth_client.get(f"/api/classes/{offering.id}/materials/5/file")
+    text_response = auth_client.get(f"/api/classes/{offering.id}/materials/5")
+
+    assert file_response.status_code == 404
+    assert text_response.status_code == 200
+    assert text_response.json()["has_file"] is False
+    assert text_response.json()["file_url"] is None
+
+
+@pytest.mark.django_db
+def test_upload_rejects_oversized_file(auth_client, offering, enrollment):
+    oversized = b"0" * (20 * 1024 * 1024 + 1)
+    response = _upload(auth_client, offering.id, oversized, name="big.pdf")
+
+    assert response.status_code == 400
+    assert "20MB" in str(response.json())
+    assert ClassMaterial.objects.count() == 0

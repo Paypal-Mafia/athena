@@ -41,8 +41,15 @@ class ClassMaterial(models.Model):
     학생끼리 공유하면 저작권 침해다. 원본은 올린 사람만 보고, 이 자료를 근거로
     만들어진 질문·답변만 수업 단위로 공유된다.
 
-    PDF 원본은 보관하지 않는다. 뷰어가 추출 텍스트를 그리고 근거를 그 위에
-    칠하므로 원본이 필요 없고, 저작물을 서버에 쌓지 않는 편이 낫다.
+    PDF 원본은 보관하되, 내려받을 수 있는 사람은 올린 본인으로 제한한다.
+    텍스트만 추출해 보여주면 뷰어가 나쁜 OCR처럼 보여서, 원본도 함께 남기기로
+    했다 — 다만 저작권 전제(원본 비공개)는 그대로 지킨다.
+
+    원본은 파일시스템이 아니라 이 행의 BinaryField에 담는다. Railway 컨테이너의
+    디스크는 배포마다 지워지므로 FileField로 저장하면 재배포 때 조용히
+    사라진다. Railway Volume을 쓰면 우리가 손댈 수 없는 대시보드 설정이
+    필요하다. 파일이 몇 MB 수준이라 이 규모에서는 BinaryField로 행에 같이
+    담는 편이 맞다.
     """
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
@@ -54,6 +61,9 @@ class ClassMaterial(models.Model):
     )
     filename = models.CharField("파일명", max_length=255)
     pages = models.JSONField("페이지별 텍스트", default=dict)
+    # 기존 행 중 원본 없이 텍스트만 있는 행이 있어 null 허용 — 마이그레이션 이후에도
+    # 유효해야 한다.
+    original_pdf = models.BinaryField("PDF 원본", null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

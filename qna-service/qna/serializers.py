@@ -3,6 +3,9 @@ from rest_framework import serializers
 from .models import MAX_WEEK, MIN_WEEK, Question
 from .services.material import locate_evidence
 
+# Postgres 행에 그대로 담기는 만큼 무한정 커지면 안 된다 — 20MB로 막는다.
+MAX_UPLOAD_SIZE = 20 * 1024 * 1024
+
 
 class QuestionSerializer(serializers.ModelSerializer):
     author_name = serializers.CharField(source="author.name", read_only=True)
@@ -50,6 +53,13 @@ class MaterialUploadSerializer(serializers.Serializer):
     week = serializers.IntegerField(min_value=MIN_WEEK, max_value=MAX_WEEK)
     file = serializers.FileField()
 
+    def validate_file(self, value):
+        if value.size > MAX_UPLOAD_SIZE:
+            raise serializers.ValidationError(
+                "파일 크기는 20MB를 넘을 수 없습니다."
+            )
+        return value
+
 
 class MaterialSummarySerializer(serializers.Serializer):
     """자료 목록용 — 본문 없이 어느 주차에 몇 페이지가 있는지만."""
@@ -60,6 +70,21 @@ class MaterialSummarySerializer(serializers.Serializer):
 
 
 class MaterialDetailSerializer(MaterialSummarySerializer):
-    """뷰어용 — 페이지별 텍스트까지. 올린 본인에게만 내려간다."""
+    """뷰어용 — 페이지별 텍스트까지. 올린 본인에게만 내려간다.
+
+    has_file/file_url은 원본 PDF가 있는지, 있으면 어디서 받는지를 알려준다.
+    프론트는 has_file이 참이면 PDF 뷰어를, 아니면 기존 텍스트 뷰어를 쓴다.
+    원본 바이트 자체는 여기 담지 않는다 — 별도 파일 엔드포인트로만 내려간다.
+    """
 
     pages = serializers.JSONField(read_only=True)
+    has_file = serializers.SerializerMethodField()
+    file_url = serializers.SerializerMethodField()
+
+    def get_has_file(self, obj):
+        return obj.original_pdf is not None
+
+    def get_file_url(self, obj):
+        if obj.original_pdf is None:
+            return None
+        return f"/api/classes/{obj.class_offering_id}/materials/{obj.week}/file"

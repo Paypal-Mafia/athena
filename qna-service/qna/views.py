@@ -1,4 +1,7 @@
-from django.http import Http404
+import io
+from urllib.parse import quote
+
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
@@ -92,8 +95,13 @@ class ClassMaterialsView(APIView):
         form = MaterialUploadSerializer(data=request.data)
         form.is_valid(raise_exception=True)
 
+        # 스트림은 한 번만 읽는다 — 추출과 저장 모두 이 바이트를 재사용한다.
+        # (두 번째로 다시 .read()하면 이미 소진된 스트림이라 빈 값만 온다.)
+        uploaded = form.validated_data["file"]
+        raw = uploaded.read()
+
         try:
-            pages = extract_pages(form.validated_data["file"])
+            pages = extract_pages(io.BytesIO(raw))
         except MaterialError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -101,8 +109,9 @@ class ClassMaterialsView(APIView):
         material, _ = ClassMaterial.objects.update_or_create(
             owner=request.user, class_offering=offering, week=form.validated_data["week"],
             defaults={
-                "filename": form.validated_data["file"].name,
+                "filename": uploaded.name,
                 "pages": {str(number): text for number, text in pages.items()},
+                "original_pdf": raw,
             },
         )
         return Response(MaterialSummarySerializer(material).data,
@@ -118,6 +127,24 @@ class ClassMaterialDetailView(APIView):
         if material is None:
             raise Http404("올린 자료가 없습니다.")
         return Response(MaterialDetailSerializer(material).data)
+
+
+class ClassMaterialFileView(APIView):
+    """원본 PDF를 그대로 내려준다. 올린 본인에게만 — 텍스트 라우트와 같은 경계."""
+
+    def get(self, request, class_id, week):
+        offering = require_enrollment(request.user, class_id)
+        material = ClassMaterial.material_for(request.user, offering, week)
+        if material is None or material.original_pdf is None:
+            raise Http404("저장된 원본이 없습니다.")
+
+        # 한글 파일명은 RFC 5987 filename*로만 안전하게 실린다.
+        quoted_name = quote(material.filename)
+        response = HttpResponse(bytes(material.original_pdf), content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f"inline; filename*=UTF-8''{quoted_name}"
+        )
+        return response
 
 
 class QuestionDetailView(APIView):
