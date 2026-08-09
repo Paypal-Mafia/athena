@@ -6,6 +6,8 @@ import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from config.settings_helpers import trusted_csrf_origins
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
@@ -108,7 +110,7 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # DEBUG가 아니라 실제 Railway 배포 여부로 게이트 — 그래야 로컬/테스트에서 DJANGO_DEBUG를 안 켜도
 # (예: CI가 기본값 False로 pytest를 돌려도) http 테스트 요청이 https로 리다이렉트되지 않는다.
 SECURE_SSL_REDIRECT = bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME"))
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+CSRF_TRUSTED_ORIGINS = trusted_csrf_origins(os.environ.get("CSRF_TRUSTED_ORIGINS", ""), DEBUG)
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 # 프론트와 백엔드가 같은 오리진이다(Django가 Vite 빌드를 직접 서빙 — Dockerfile.qna).
