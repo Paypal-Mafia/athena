@@ -109,6 +109,7 @@ qna-service/frontend/
 프론트의 모든 백엔드 계약이 들어가는 `api.js`를 TDD로 만든다. 스캐폴드·스타일은 이 태스크의 산출물이 돌아가는 데 필요하므로 함께 묶는다.
 
 **Files:**
+- Create: `qna-service/frontend/.gitignore` (node_modules가 커밋되면 레포가 50MB 불어난다 — 반드시 npm install **전에** 만들 것)
 - Create: `qna-service/frontend/package.json`, `frontend/vite.config.js`, `frontend/index.html`
 - Create: `qna-service/frontend/src/api.js`, `src/styles.css`, `src/test-setup.js`
 - Test: `qna-service/frontend/src/api.test.js`
@@ -123,6 +124,14 @@ qna-service/frontend/
   - `styles.css`의 클래스: `.top` `.logo` `.logo-dot` `.nav-right` `.avatar` `.page-head` `.card` `.card-pad` `.list` `.list-item` `.row` `.between` `.btn` `.btn-primary` `.btn-sm` `.btn-block` `.link` `.chip` `.chip-success` `.chip-warning` `.search` `.muted` `.caption` `.overline` `.error` `.qa-item` `.qa-meta` `.q` `.answer` `.empty`
 
 - [ ] **Step 1: 패키지·설정 파일 작성**
+
+`qna-service/frontend/.gitignore`:
+
+```
+node_modules/
+dist/
+coverage/
+```
 
 `qna-service/frontend/package.json`:
 
