@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
 
 export default function HomePage() {
   const [classes, setClasses] = useState(null); // null = 불러오는 중
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api("GET", "/classes/mine").then(setClasses).catch(() => setClasses([]));
+    api("GET", "/classes/mine")
+      .then(setClasses)
+      .catch((err) => {
+        setClasses([]);
+        setError(err instanceof ApiError ? flattenErrors(err.data) : "서버에 연결할 수 없어요.");
+      });
   }, []);
 
   return (
@@ -19,7 +25,9 @@ export default function HomePage() {
           <Link to="/enroll" className="btn btn-sm">+ 수업 등록</Link>
         </header>
 
-        {classes === null ? null : classes.length === 0 ? (
+        {error && <p className="error">{error}</p>}
+
+        {classes === null || error ? null : classes.length === 0 ? (
           <div className="card card-pad empty">
             <div className="title">등록한 수업이 없어요</div>
             <p className="caption" style={{ margin: "4px 0 14px" }}>

@@ -4,14 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../api", () => ({
   api: vi.fn(),
-  ApiError: class ApiError extends Error {},
-  flattenErrors: () => "",
+  ApiError: class ApiError extends Error {
+    constructor(status, data) { super(); this.status = status; this.data = data; }
+  },
+  flattenErrors: (d) => (d && d.detail) || "요청이 실패했어요.",
 }));
 vi.mock("../auth", () => ({
   useAuth: () => ({ me: { student_id: "20211234", name: "서현정" }, logout: vi.fn() }),
 }));
 
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import HomePage from "./HomePage";
 
 const OFFERING = {
@@ -37,5 +39,14 @@ describe("HomePage", () => {
       expect(screen.getByText("알고리즘및실습")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: /알고리즘및실습/ }))
       .toHaveAttribute("href", "/class/1618");
+  });
+
+  it("목록 불러오기가 실패하면 에러 메시지를 보여주고 빈 상태로 착각하게 하지 않는다", async () => {
+    api.mockRejectedValue(new ApiError(500, { detail: "서버 오류가 났어요." }));
+    render(<MemoryRouter><HomePage /></MemoryRouter>);
+
+    await waitFor(() =>
+      expect(screen.getByText("서버 오류가 났어요.")).toBeInTheDocument());
+    expect(screen.queryByText(/등록한 수업이 없어요/)).toBeNull();
   });
 });
