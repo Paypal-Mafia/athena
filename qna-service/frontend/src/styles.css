@@ -1,0 +1,228 @@
+/* Genesis 디자인 시스템 (genesis-DESIGN.md) — 2026-08-09 사용자 결정으로
+   이슈 §9의 미니멀 원칙을 대체. 핵심 규칙:
+   - 인디고(#6366F1)는 인터랙티브 요소에만, 화면·섹션당 프라이머리 버튼 1개
+   - 라디우스 위계: 카드 12 / 버튼·입력 6 / 칩·아바타 pill / 답변 패널 8 — 섞지 않는다
+   - 그림자는 hover/focus에만. 순수 #000/#fff 텍스트 금지 */
+:root {
+  --primary: #6366F1;
+  --primary-hover: #4F46E5;
+  --ink: #0A0A0A;
+  --ink-2: #6B6B6B;
+  --muted: #9C9C9C;
+  --line: #E8E8EC;
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --success-bg: #D9F3E7;
+  --success-ink: #067A57;
+  --warning-bg: #FDEBCB;
+  --warning-ink: #935E06;
+  --error: #EF4444;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Pretendard",
+    "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.6;
+  font-size: 15px;
+}
+
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 80px; }
+
+h1 {
+  font-family: "General Sans", "DM Sans", -apple-system, "Pretendard", sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0 0 4px;
+}
+
+a { color: var(--primary); text-decoration: none; font-weight: 500; }
+a:hover { color: var(--primary-hover); }
+
+/* 네비게이션 */
+.top {
+  height: 48px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.logo {
+  font-family: "General Sans", "DM Sans", -apple-system, "Pretendard", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.logo:hover { color: var(--ink); }
+.logo-dot { color: var(--primary); }
+.nav-right { display: flex; align-items: center; gap: 10px; }
+.avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #EEF0FE;
+  color: var(--primary-hover);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-head { display: flex; justify-content: space-between; align-items: center; }
+
+.muted { color: var(--ink-2); font-size: 13px; }
+.caption { color: var(--muted); font-size: 12px; }
+.overline {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+.error { color: var(--error); font-size: 13px; margin: 8px 0 0; }
+
+/* 카드 — 12px, 정적 그림자 없음 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 16px;
+  overflow: hidden;
+}
+.card-pad { padding: 20px; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list-item { padding: 14px 16px; }
+.list-item + .list-item { border-top: 1px solid var(--line); }
+.list-item > a { display: block; color: var(--ink); font-weight: 500; }
+.list-item:hover { background: var(--bg); }
+
+.row { display: flex; gap: 8px; align-items: center; }
+.between { justify-content: space-between; }
+
+/* 입력 — 6px, focus 인디고 링 */
+input, textarea, select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+input::placeholder, textarea::placeholder { color: var(--muted); }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+textarea { min-height: 88px; resize: vertical; }
+label { display: block; margin: 14px 0 0; font-size: 13px; font-weight: 500; }
+select { width: auto; padding: 8px 12px; }
+
+/* 버튼 — 6px, hover에서 1px 리프트 */
+.btn {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 150ms, box-shadow 150ms, background 150ms;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-primary:hover {
+  background: var(--primary-hover);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+}
+.btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: none; }
+
+.link {
+  font: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--ink-2);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 칩 — pill. 상태(답변 완료/준비 중)를 칩으로 인코딩한다 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: #F1F1F4;
+  color: #52525B;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 12px;
+  white-space: nowrap;
+}
+.chip-success { background: var(--success-bg); color: var(--success-ink); }
+.chip-warning { background: var(--warning-bg); color: var(--warning-ink); }
+
+/* 검색 바 — 12px 라운드 */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px 6px 2px 14px;
+  margin-top: 16px;
+}
+.search input { border: none; padding: 10px 0; }
+.search input:focus { box-shadow: none; }
+.search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+/* Q&A */
+.qa-item { padding: 14px 16px; }
+.qa-item + .qa-item { border-top: 1px solid var(--line); }
+.qa-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.q { margin: 0; font-weight: 500; white-space: pre-wrap; }
+.answer {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.answer .caption { display: block; margin-bottom: 4px; }
+
+.empty { text-align: center; padding: 28px 20px; }
+.empty .title { font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
