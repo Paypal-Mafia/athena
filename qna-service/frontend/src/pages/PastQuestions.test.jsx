@@ -66,4 +66,12 @@ describe("PastQuestions", () => {
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith("GET", "/classes/41/related-questions?week=3"));
   });
+
+  it("계보를 불러오지 못하면 에러 메시지를 보여준다", async () => {
+    api.mockRejectedValue(new Error("network"));
+    render(<PastQuestions classId="7" />);
+
+    await waitFor(() =>
+      expect(screen.getByText("지난 학기 기록을 불러오지 못했어요.")).toBeInTheDocument());
+  });
 });

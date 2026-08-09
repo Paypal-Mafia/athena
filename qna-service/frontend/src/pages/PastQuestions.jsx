@@ -9,18 +9,30 @@ export default function PastQuestions({ classId }) {
   const [selectedId, setSelectedId] = useState("");
   const [week, setWeek] = useState(""); // "" = 전체
   const [page, setPage] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api("GET", `/classes/${classId}/related-offerings`).then(setOfferings);
+    let ignore = false;
+    api("GET", `/classes/${classId}/related-offerings`)
+      .then((data) => { if (!ignore) setOfferings(data); })
+      .catch(() => { if (!ignore) { setOfferings([]); setError("지난 학기 기록을 불러오지 못했어요."); } });
+    return () => { ignore = true; };
   }, [classId]);
 
   useEffect(() => {
     if (!selectedId) { setPage(null); return; }
+    let ignore = false;
+    setError("");
     const suffix = week ? `?week=${week}` : "";
-    api("GET", `/classes/${selectedId}/related-questions${suffix}`).then(setPage);
+    api("GET", `/classes/${selectedId}/related-questions${suffix}`)
+      .then((p) => { if (!ignore) setPage(p); })
+      .catch(() => { if (!ignore) setError("지난 학기 질문을 불러오지 못했어요."); });
+    return () => { ignore = true; };
   }, [selectedId, week]);
 
   if (offerings === null) return null;
+  if (error && offerings.length === 0)
+    return <p className="error">{error}</p>;
   if (offerings.length === 0)
     return <p className="muted">이전 학기 기록이 없어요.</p>;
 
@@ -47,6 +59,8 @@ export default function PastQuestions({ classId }) {
           </select>
         </label>
       </div>
+
+      {error && <p className="error">{error}</p>}
 
       {page && (page.count === 0
         ? <p className="muted" style={{ marginTop: 12 }}>해당하는 질문이 없어요.</p>
