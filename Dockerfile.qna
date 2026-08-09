@@ -18,4 +18,4 @@ COPY arnav-server-starter/data/seed /seed
 COPY --from=frontend /app/dist ./frontend/dist
 RUN python manage.py collectstatic --noinput
 
-CMD ["sh", "-c", "python manage.py migrate && gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2"]
+CMD ["sh", "-c", "python manage.py migrate && exec gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2"]
