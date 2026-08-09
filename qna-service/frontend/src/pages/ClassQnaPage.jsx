@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
 import QuestionList from "./QuestionList";
+import PastQuestions from "./PastQuestions";
 
 const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
 
@@ -93,7 +94,7 @@ export default function ClassQnaPage() {
             {showPast ? "지난 학기 질문 닫기" : "지난 학기 질문 보기"}
           </button>
         </p>
-        {showPast && null /* Task 5에서 <PastQuestions classId={id} /> 로 교체 */}
+        {showPast && <PastQuestions classId={id} />}
 
         {page && page.count === 0
           ? <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
