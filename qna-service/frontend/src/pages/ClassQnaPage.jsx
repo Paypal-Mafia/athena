@@ -86,12 +86,19 @@ export default function ClassQnaPage() {
     }
   };
 
-  /** 답변의 근거를 왼쪽 자료 위로 옮긴다. 근거가 없으면 보던 페이지를 그대로 둔다. */
+  /** 답변의 근거를 왼쪽 자료 위로 옮긴다.
+   *
+   * 근거가 없으면 페이지는 그대로 두되 강조는 지운다. 앞선 답변의 강조가 남아
+   * 있으면 "자료에 없습니다"라고 답해놓고 왼쪽에 근거가 켜져 있는 꼴이 되고,
+   * 보는 사람은 그 강조를 새 답변의 근거로 읽는다.
+   */
   const showEvidence = (question) => {
     setLatest(question);
     if (question.evidence?.page) {
       setViewerPage(question.evidence.page);
       setSpans(question.evidence.spans ?? []);
+    } else {
+      setSpans([]);
     }
   };
 

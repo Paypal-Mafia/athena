@@ -212,6 +212,42 @@ describe("ClassQnaPage", () => {
     expect(container.querySelectorAll("mark")).toHaveLength(0);
   });
 
+  it("근거 없는 답변이 오면 앞선 답변의 강조를 지운다", async () => {
+    // 강조가 남아 있으면 "자료에 없습니다"라고 답해놓고 왼쪽에 근거가 켜져 있는
+    // 꼴이 된다 — 보는 사람은 그 강조를 새 답변의 근거로 읽는다.
+    mockBackend({ questions: [], material: MATERIAL });
+    const { container } = renderPage();
+    await waitFor(() => screen.getByRole("button", { name: "질문하기" }));
+
+    api.mockImplementation((method, path) =>
+      method === "POST" && path === "/classes/7/questions"
+        ? Promise.resolve({
+            id: 9, week: 3, content: "어떻게 구현하나요?", author_name: "서현정",
+            created_at: "2026-09-17T10:00:00+09:00", answer: "무순리스트로 구현합니다.",
+            evidence: { page: 2, quote: "우선순위 큐를 무순리스트로 구현", spans: [[0, 17]] },
+          })
+        : Promise.resolve(null));
+    fireEvent.change(screen.getByPlaceholderText(/궁금했던 것/),
+      { target: { value: "어떻게 구현하나요?" } });
+    fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
+    await waitFor(() => expect(container.querySelectorAll("mark")).toHaveLength(1));
+
+    api.mockImplementation((method, path) =>
+      method === "POST" && path === "/classes/7/questions"
+        ? Promise.resolve({
+            id: 10, week: 3, content: "퀵 정렬은요?", author_name: "서현정",
+            created_at: "2026-09-17T10:01:00+09:00",
+            answer: "자료에 없습니다.", evidence: null,
+          })
+        : Promise.resolve(null));
+    fireEvent.change(screen.getByPlaceholderText(/궁금했던 것/),
+      { target: { value: "퀵 정렬은요?" } });
+    fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
+
+    await waitFor(() => expect(container.querySelectorAll("mark")).toHaveLength(0));
+    expect(screen.getByText("2 / 3")).toBeInTheDocument();   // 페이지는 그대로 둔다
+  });
+
   it("주차를 바꾸면 그 주차 자료를 불러온다", async () => {
     mockBackend({ material: MATERIAL });
     renderPage();
