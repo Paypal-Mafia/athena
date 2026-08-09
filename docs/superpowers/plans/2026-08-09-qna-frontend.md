@@ -12,8 +12,9 @@
 **백엔드 인계:** [2026-08-08-qna-backend.md](2026-08-08-qna-backend.md) 하단 "최종 리뷰 인계" — 이 계획의 계약은 전부 거기서 온다
 
 **결정 사항 (근거 포함, 재논의 불필요):**
+- **디자인은 genesis-DESIGN.md 시스템** — 2026-08-09 사용자가 목업으로 확인 후 확정. 이슈 #2 §9의 미니멀 원칙(카드·라운드 금지)을 **대체**한다. 이슈와 어긋나는 결정이므로 PR 리뷰 시 팀 공유 필요
 - **TypeScript를 쓰지 않는다** — 백업 프로젝트의 시간 제약. API 형태는 아래 계약 표로 고정돼 있어 타입 안전의 이득이 작다
-- **UI 라이브러리를 쓰지 않는다** — 설계 §9가 금지하는 스타일(카드·그림자·그라디언트)이 대부분 라이브러리 기본값이다. 전역 CSS 한 파일로 충분하다
+- **UI 라이브러리를 쓰지 않는다** — Genesis 토큰을 전역 CSS 한 파일로 직접 구현하는 편이 라이브러리 기본값과 싸우는 것보다 빠르다
 - **Dockerfile은 처음부터 레포 루트 `Dockerfile.qna`** — 설계 §13 열린 질문 1(`dockerfilePath`가 하위 디렉토리를 지원하는가)을 시험하지 않고 문서가 보증하는 형태로 직행한다. 열린 질문 1은 이로써 소멸
 - **`/api/auth/me`를 백엔드에 추가한다** — 새로고침 후 세션 확인 수단이 없다(백엔드 계획의 누락). Task 2에서 뷰 1개+테스트 2개로 해결
 
@@ -46,13 +47,17 @@
 | 질문 객체 | `{id, week, content, author_name, created_at, answer}` |
 | 주차 기본값 | `GET /api/semester/current` → `{year, semester, week}` |
 
-### 디자인 원칙 (설계 §9 — 전 화면 공통, 리뷰 게이트 항목)
+### 디자인 지침 (genesis-DESIGN.md — 전 화면 공통, 리뷰 게이트 항목)
 
-- 무의미한 박스·카드 테두리 금지. 리스트 구분은 **1px 디바이더나 여백만**. 큰 `border-radius`, `box-shadow` 남발 금지
-- 무채색 톤 + **포인트 컬러 1개**. 그라디언트·이모지 금지
-- 시스템 폰트 (`-apple-system, Pretendard` 등)
-- 질문/답변은 말풍선 카드가 아니라 정렬+여백의 텍스트 중심
-- 버튼·입력창도 각지고 단순하게
+2026-08-09 사용자 승인 목업(아티팩트) 기준. 이슈 §9를 대체한다.
+
+- 색: Primary `#6366F1`(hover `#4F46E5`) — **인터랙티브 요소에만**, 화면·섹션당 필 버튼 1개. 텍스트 `#0A0A0A`/`#6B6B6B`/`#9C9C9C`, 보더 `#E8E8EC`, 배경 `#FAFAFA`, 서피스 `#FFFFFF`. 시맨틱: Success `#10B981`계열(답변 완료 칩), Warning `#F59E0B`계열(답변 준비 중 칩·배너), Error `#EF4444`(검증·에러)
+- 라디우스 위계 고정: **카드 12px / 버튼·입력 6px / 칩·아바타 9999px(pill) / 답변 패널 8px** — 값을 섞지 않는다
+- 그림자는 hover/focus에만: 버튼 hover `translateY(-1px)`(+프라이머리는 인디고 글로우), 입력 focus는 인디고 보더 + `0 0 0 3px rgba(99,102,241,.12)` 링. 정적 요소 그림자 금지
+- 폰트: General Sans(헤딩, letter-spacing −0.03em) + DM Sans(본문) 웹폰트 로드, 한글은 Pretendard/맑은 고딕 폴백. 한 화면에 폰트 웨이트 2개까지
+- 순수 `#000`/`#fff` 텍스트 금지 (버튼 위 흰 글자는 예외적으로 스펙 값)
+- 답변 상태는 **칩으로 인코딩**: 답변 완료(Success)/답변 준비 중(Warning). 그라디언트·일러스트·장식 금지는 유지
+- 상단에 48px 스티키 네비(로고 + 로그인 시 아바타·로그아웃)
 
 ---
 
@@ -69,7 +74,8 @@ qna-service/frontend/
     ├── api.js                  fetch 래퍼 — CSRF·에러 계약이 사는 유일한 곳
     ├── api.test.js
     ├── auth.jsx                AuthProvider/useAuth — 세션 상태의 유일한 소스
-    ├── styles.css              전역 스타일 — §9 원칙의 유일한 구현 지점
+    ├── Nav.jsx                 48px 스티키 네비 — 로고 + (로그인 시) 아바타·로그아웃
+    ├── styles.css              전역 스타일 — Genesis 토큰의 유일한 구현 지점
     ├── test-setup.js
     └── pages/
         ├── LoginPage.jsx       로그인/가입 토글
@@ -114,7 +120,7 @@ qna-service/frontend/
   - `ApiError` — `.status: number`, `.data: any`
   - `flattenErrors(data) -> string` — DRF 에러 본문(`{detail}` 또는 필드 사전)을 한 문장으로
   - `npm test` = vitest, `npm run dev` = :5173에서 `/api`를 :8000으로 프록시
-  - `styles.css`의 클래스: `.list` `.list-item` `.row` `.btn` `.btn-primary` `.link` `.muted` `.error` `.page-head` `.q` `.a`
+  - `styles.css`의 클래스: `.top` `.logo` `.logo-dot` `.nav-right` `.avatar` `.page-head` `.card` `.card-pad` `.list` `.list-item` `.row` `.between` `.btn` `.btn-primary` `.btn-sm` `.btn-block` `.link` `.chip` `.chip-success` `.chip-warning` `.search` `.muted` `.caption` `.overline` `.error` `.qa-item` `.qa-meta` `.q` `.answer` `.empty`
 
 - [ ] **Step 1: 패키지·설정 파일 작성**
 
@@ -177,6 +183,10 @@ export default defineConfig(({ mode }) => ({
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>수업 Q&A</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://api.fontshare.com/v2/css?f[]=general-sans@600,700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>
@@ -184,6 +194,8 @@ export default defineConfig(({ mode }) => ({
   </body>
 </html>
 ```
+
+(웹폰트는 한글 글리프가 없어 한글은 Pretendard/맑은 고딕 폴백 — 의도된 동작이다.)
 
 `qna-service/frontend/src/test-setup.js`:
 
@@ -337,84 +349,234 @@ export function flattenErrors(data) {
 `qna-service/frontend/src/styles.css`:
 
 ```css
-/* 설계 §9: 무채색 + 포인트 1색, 1px 디바이더, 시스템 폰트, 각진 요소.
-   카드 테두리·box-shadow·그라디언트·이모지 금지. */
+/* Genesis 디자인 시스템 (genesis-DESIGN.md) — 2026-08-09 사용자 결정으로
+   이슈 §9의 미니멀 원칙을 대체. 핵심 규칙:
+   - 인디고(#6366F1)는 인터랙티브 요소에만, 화면·섹션당 프라이머리 버튼 1개
+   - 라디우스 위계: 카드 12 / 버튼·입력 6 / 칩·아바타 pill / 답변 패널 8 — 섞지 않는다
+   - 그림자는 hover/focus에만. 순수 #000/#fff 텍스트 금지 */
 :root {
-  --ink: #1a1a1a;
-  --ink-soft: #6b6b6b;
-  --line: #e5e5e5;
-  --accent: #b3261e; /* 포인트 컬러 — 이 파일 밖에서 색을 새로 만들지 않는다 */
+  --primary: #6366F1;
+  --primary-hover: #4F46E5;
+  --ink: #0A0A0A;
+  --ink-2: #6B6B6B;
+  --muted: #9C9C9C;
+  --line: #E8E8EC;
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --success-bg: #D9F3E7;
+  --success-ink: #067A57;
+  --warning-bg: #FDEBCB;
+  --warning-ink: #935E06;
+  --error: #EF4444;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic",
-    "Apple SD Gothic Neo", sans-serif;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Pretendard",
+    "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   color: var(--ink);
-  background: #fff;
+  background: var(--bg);
   line-height: 1.6;
   font-size: 15px;
 }
 
-main { max-width: 640px; margin: 0 auto; padding: 24px 16px 80px; }
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 80px; }
 
-h1 { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+h1 {
+  font-family: "General Sans", "DM Sans", -apple-system, "Pretendard", sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0 0 4px;
+}
 
-a { color: var(--ink); }
+a { color: var(--primary); text-decoration: none; font-weight: 500; }
+a:hover { color: var(--primary-hover); }
 
-.page-head { display: flex; justify-content: space-between; align-items: baseline; }
+/* 네비게이션 */
+.top {
+  height: 48px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.logo {
+  font-family: "General Sans", "DM Sans", -apple-system, "Pretendard", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.logo:hover { color: var(--ink); }
+.logo-dot { color: var(--primary); }
+.nav-right { display: flex; align-items: center; gap: 10px; }
+.avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #EEF0FE;
+  color: var(--primary-hover);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 
-.muted { color: var(--ink-soft); font-size: 13px; }
-.error { color: var(--accent); font-size: 13px; margin: 8px 0 0; }
+.page-head { display: flex; justify-content: space-between; align-items: center; }
 
-.list { list-style: none; margin: 16px 0; padding: 0; }
-.list-item { padding: 14px 0; border-bottom: 1px solid var(--line); }
-.list-item a { text-decoration: none; display: block; }
+.muted { color: var(--ink-2); font-size: 13px; }
+.caption { color: var(--muted); font-size: 12px; }
+.overline {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+.error { color: var(--error); font-size: 13px; margin: 8px 0 0; }
+
+/* 카드 — 12px, 정적 그림자 없음 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 16px;
+  overflow: hidden;
+}
+.card-pad { padding: 20px; }
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list-item { padding: 14px 16px; }
+.list-item + .list-item { border-top: 1px solid var(--line); }
+.list-item > a { display: block; color: var(--ink); font-weight: 500; }
+.list-item:hover { background: var(--bg); }
 
 .row { display: flex; gap: 8px; align-items: center; }
+.between { justify-content: space-between; }
 
+/* 입력 — 6px, focus 인디고 링 */
 input, textarea, select {
   font: inherit;
-  color: inherit;
+  font-size: 14px;
+  color: var(--ink);
   width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: #fff;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+input::placeholder, textarea::placeholder { color: var(--muted); }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
 }
 textarea { min-height: 88px; resize: vertical; }
-label { display: block; margin: 12px 0 0; font-size: 13px; }
-select { width: auto; }
+label { display: block; margin: 14px 0 0; font-size: 13px; font-weight: 500; }
+select { width: auto; padding: 8px 12px; }
 
+/* 버튼 — 6px, hover에서 1px 리프트 */
 .btn {
   font: inherit;
-  padding: 8px 16px;
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--ink);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 150ms, box-shadow 150ms, background 150ms;
 }
-.btn-primary { background: var(--ink); color: #fff; }
-.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-primary:hover {
+  background: var(--primary-hover);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+}
+.btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: none; }
 
 .link {
   font: inherit;
   border: none;
   background: none;
   padding: 0;
-  color: var(--ink-soft);
+  color: var(--ink-2);
   text-decoration: underline;
   cursor: pointer;
 }
 
-.q { margin: 4px 0; white-space: pre-wrap; }
-.a { margin: 4px 0 0 16px; padding-left: 12px; border-left: 2px solid var(--line); white-space: pre-wrap; }
+/* 칩 — pill. 상태(답변 완료/준비 중)를 칩으로 인코딩한다 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: #F1F1F4;
+  color: #52525B;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 12px;
+  white-space: nowrap;
+}
+.chip-success { background: var(--success-bg); color: var(--success-ink); }
+.chip-warning { background: var(--warning-bg); color: var(--warning-ink); }
 
-.ask { margin: 20px 0; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.past { margin: 12px 0; padding: 12px 0; border-top: 1px solid var(--line); }
+/* 검색 바 — 12px 라운드 */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 2px 6px 2px 14px;
+  margin-top: 16px;
+}
+.search input { border: none; padding: 10px 0; }
+.search input:focus { box-shadow: none; }
+.search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+/* Q&A */
+.qa-item { padding: 14px 16px; }
+.qa-item + .qa-item { border-top: 1px solid var(--line); }
+.qa-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.q { margin: 0; font-weight: 500; white-space: pre-wrap; }
+.answer {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.answer .caption { display: block; margin-bottom: 4px; }
+
+.empty { text-align: center; padding: 28px 20px; }
+.empty .title { font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
 ```
 
 - [ ] **Step 7: 테스트가 통과하는지 확인**
@@ -440,7 +602,7 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 **Files:**
 - Modify: `qna-service/accounts/views.py` (MeView 추가), `accounts/urls.py` (한 줄)
 - Test(백엔드): `qna-service/accounts/tests/test_auth_api.py` (2개 추가)
-- Create: `qna-service/frontend/src/auth.jsx`, `src/App.jsx`, `src/main.jsx`, `src/pages/LoginPage.jsx`
+- Create: `qna-service/frontend/src/auth.jsx`, `src/Nav.jsx`, `src/App.jsx`, `src/main.jsx`, `src/pages/LoginPage.jsx`
 - Test(프론트): `qna-service/frontend/src/pages/LoginPage.test.jsx`
 
 **Interfaces:**
@@ -449,6 +611,7 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
   - `GET /api/auth/me` → 200 `{student_id, name}` / 미로그인 403
   - `useAuth() -> {me, login, signup, logout}` — `me`: `undefined`(확인 중) | `null`(비로그인) | `{student_id, name}`
   - `login(studentId, password) -> Promise`, `signup(studentId, password, name) -> Promise`(가입 후 자동 로그인), `logout() -> Promise`
+  - `Nav` (default export, `src/Nav.jsx`) — 모든 화면이 `<Nav />`를 상단에 렌더한다. 로그인 상태면 아바타(이름 첫 글자)+로그아웃
   - 라우트: `/login` `/`(홈) `/enroll` `/class/:id` — 뒤 3개는 `RequireAuth`로 보호 (Task 3·4의 화면이 여기 꽂힌다)
 
 - [ ] **Step 1: 백엔드 실패 테스트 작성**
@@ -548,7 +711,7 @@ describe("LoginPage", () => {
     signupMock.mockResolvedValue({});
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "처음이면 가입하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "가입하기" }));
     fireEvent.change(screen.getByLabelText("학번"), { target: { value: "20219999" } });
     fireEvent.change(screen.getByLabelText("이름"), { target: { value: "최성재" } });
     fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "pw1234" } });
@@ -563,7 +726,7 @@ describe("LoginPage", () => {
       new ApiError(400, { student_id: ["이미 가입된 학번입니다."] }));
     renderPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "처음이면 가입하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "가입하기" }));
     fireEvent.change(screen.getByLabelText("학번"), { target: { value: "20211234" } });
     fireEvent.change(screen.getByLabelText("이름"), { target: { value: "서현정" } });
     fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "pw1234" } });
@@ -628,7 +791,29 @@ export function useAuth() {
 }
 ```
 
-- [ ] **Step 8: LoginPage 구현**
+- [ ] **Step 8: Nav와 LoginPage 구현**
+
+`qna-service/frontend/src/Nav.jsx`:
+
+```jsx
+import { Link } from "react-router-dom";
+import { useAuth } from "./auth";
+
+export default function Nav() {
+  const { me, logout } = useAuth();
+  return (
+    <nav className="top">
+      <Link to="/" className="logo">수업 Q&A<span className="logo-dot">.</span></Link>
+      {me && (
+        <span className="nav-right">
+          <span className="avatar">{me.name ? me.name[0] : "?"}</span>
+          <button type="button" className="link" onClick={logout}>로그아웃</button>
+        </span>
+      )}
+    </nav>
+  );
+}
+```
 
 `qna-service/frontend/src/pages/LoginPage.jsx`:
 
@@ -637,6 +822,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, flattenErrors } from "../api";
 import { useAuth } from "../auth";
+import Nav from "../Nav";
 
 export default function LoginPage() {
   const { login, signup } = useAuth();
@@ -660,42 +846,52 @@ export default function LoginPage() {
   };
 
   return (
-    <main>
-      <h1>수업 Q&A</h1>
-      <p className="muted">{mode === "login" ? "학번으로 로그인" : "학번으로 가입"}</p>
+    <>
+      <Nav />
+      <main>
+        <div className="card card-pad" style={{ marginTop: 32 }}>
+          <h1>{mode === "login" ? "로그인" : "가입"}</h1>
+          <p className="muted">학번과 비밀번호로 시작하세요</p>
 
-      <form onSubmit={submit}>
-        <label>
-          학번
-          <input value={studentId} onChange={(e) => setStudentId(e.target.value)} required />
-        </label>
-        {mode === "signup" && (
-          <label>
-            이름
-            <input value={name} onChange={(e) => setName(e.target.value)} required />
-          </label>
-        )}
-        <label>
-          비밀번호
-          <input type="password" value={password}
-                 onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <p>
-          <button type="submit" className="btn btn-primary">
-            {mode === "login" ? "로그인" : "가입"}
-          </button>
-        </p>
-      </form>
+          <form onSubmit={submit}>
+            <label>
+              학번
+              <input value={studentId} onChange={(e) => setStudentId(e.target.value)} required />
+            </label>
+            {mode === "signup" && (
+              <label>
+                이름
+                <input value={name} onChange={(e) => setName(e.target.value)} required />
+              </label>
+            )}
+            <label>
+              비밀번호
+              <input type="password" value={password}
+                     onChange={(e) => setPassword(e.target.value)} required />
+            </label>
+            {error && <p className="error">{error}</p>}
+            <p style={{ margin: "18px 0 0" }}>
+              <button type="submit" className="btn btn-primary btn-block">
+                {mode === "login" ? "로그인" : "가입"}
+              </button>
+            </p>
+          </form>
 
-      <button type="button" className="link"
-              onClick={() => { setError(""); setMode(mode === "login" ? "signup" : "login"); }}>
-        {mode === "login" ? "처음이면 가입하기" : "이미 계정이 있으면 로그인"}
-      </button>
-    </main>
+          <p className="caption" style={{ textAlign: "center", marginTop: 12 }}>
+            {mode === "login" ? "처음이면 " : "이미 계정이 있으면 "}
+            <button type="button" className="link"
+                    onClick={() => { setError(""); setMode(mode === "login" ? "signup" : "login"); }}>
+              {mode === "login" ? "가입하기" : "로그인"}
+            </button>
+          </p>
+        </div>
+      </main>
+    </>
   );
 }
 ```
+
+(가입 모드에서 토글 버튼 이름은 "로그인", 제출 버튼은 "가입"이라 `getByRole` 충돌이 없다. 로그인 모드에서는 토글 "가입하기" / 제출 "로그인".)
 
 - [ ] **Step 9: App.jsx·main.jsx 구현**
 
@@ -863,6 +1059,10 @@ vi.mock("../api", () => ({
   },
   flattenErrors: (d) => (d && d.detail) || "요청이 실패했어요.",
 }));
+// EnrollPage가 렌더하는 Nav가 useAuth를 부른다 — Provider 없이도 돌게 모킹
+vi.mock("../auth", () => ({
+  useAuth: () => ({ me: { student_id: "20211234", name: "서현정" }, logout: vi.fn() }),
+}));
 
 import { api } from "../api";
 import EnrollPage from "./EnrollPage";
@@ -933,10 +1133,9 @@ Expected: 새 테스트 5개 FAIL (껍데기가 null만 반환), 기존 12개 PA
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { useAuth } from "../auth";
+import Nav from "../Nav";
 
 export default function HomePage() {
-  const { me, logout } = useAuth();
   const [classes, setClasses] = useState(null); // null = 불러오는 중
 
   useEffect(() => {
@@ -944,39 +1143,48 @@ export default function HomePage() {
   }, []);
 
   return (
-    <main>
-      <header className="page-head">
-        <h1>내 수업</h1>
-        <span className="muted">
-          {me?.name}{" "}
-          <button type="button" className="link" onClick={logout}>로그아웃</button>
-        </span>
-      </header>
+    <>
+      <Nav />
+      <main>
+        <header className="page-head">
+          <h1>내 수업</h1>
+          <Link to="/enroll" className="btn btn-sm">+ 수업 등록</Link>
+        </header>
 
-      {classes === null ? null : classes.length === 0 ? (
-        <p className="muted">
-          등록한 수업이 없어요. <Link to="/enroll">수업 등록하러 가기</Link>
-        </p>
-      ) : (
-        <ul className="list">
-          {classes.map((offering) => (
-            <li key={offering.id} className="list-item">
-              <Link to={`/class/${offering.id}`} state={{ offering }}>
-                <strong>{offering.name}</strong>
-                <div className="muted">
-                  {offering.section}분반 · {offering.professor} · {offering.schedule}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p><Link to="/enroll">+ 수업 등록</Link></p>
-    </main>
+        {classes === null ? null : classes.length === 0 ? (
+          <div className="card card-pad empty">
+            <div className="title">등록한 수업이 없어요</div>
+            <p className="caption" style={{ margin: "4px 0 14px" }}>
+              시간표의 수업을 검색해서 추가하세요
+            </p>
+            <Link to="/enroll" className="btn btn-primary btn-sm">수업 등록하러 가기</Link>
+          </div>
+        ) : (
+          <div className="card">
+            <ul className="list">
+              {classes.map((offering) => (
+                <li key={offering.id} className="list-item">
+                  <Link to={`/class/${offering.id}`} state={{ offering }}>
+                    <div className="row between">
+                      <span>{offering.name}</span>
+                      <span className="chip">{offering.dept}</span>
+                    </div>
+                    <div className="caption">
+                      {offering.section}분반 · {offering.professor} · {offering.schedule}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </main>
+    </>
   );
 }
 ```
+
+(로그아웃·사용자 이름은 이제 Nav가 담당한다 — 홈 헤더에는 등록 버튼만.)
 
 - [ ] **Step 4: EnrollPage 구현**
 
@@ -986,6 +1194,7 @@ export default function HomePage() {
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
+import Nav from "../Nav";
 
 export default function EnrollPage() {
   const navigate = useNavigate();
@@ -1010,41 +1219,58 @@ export default function EnrollPage() {
   };
 
   return (
-    <main>
-      <p><Link to="/">← 내 수업</Link></p>
-      <h1>수업 등록</h1>
+    <>
+      <Nav />
+      <main>
+        <p className="muted"><Link to="/">← 내 수업</Link></p>
+        <h1>수업 등록</h1>
 
-      <form onSubmit={search} className="row">
-        <input placeholder="과목명 또는 학수번호" value={query}
-               onChange={(e) => setQuery(e.target.value)} required />
-        <button type="submit" className="btn">검색</button>
-      </form>
-      {error && <p className="error">{error}</p>}
+        <form onSubmit={search} className="search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9C9C9C"
+               strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.6" y2="16.6" />
+          </svg>
+          <input placeholder="과목명 또는 학수번호" value={query}
+                 onChange={(e) => setQuery(e.target.value)} required />
+          <button type="submit" className="btn btn-sm">검색</button>
+        </form>
+        {error && <p className="error">{error}</p>}
 
-      {results !== null && (results.length === 0 ? (
-        <p className="muted">찾는 과목이 없어요.</p>
-      ) : (
-        <ul className="list">
-          {results.map((offering) => (
-            <li key={offering.id} className="list-item row" style={{ justifyContent: "space-between" }}>
-              <div>
-                <strong>{offering.name}</strong>
-                <div className="muted">
-                  {offering.course_code}-{offering.section} · {offering.dept} ·{" "}
-                  {offering.professor} · {offering.schedule}
-                </div>
-              </div>
-              <button type="button" className="btn" onClick={() => enroll(offering)}>
-                등록
-              </button>
-            </li>
-          ))}
-        </ul>
-      ))}
-    </main>
+        {results !== null && (results.length === 0 ? (
+          <p className="muted" style={{ marginTop: 16 }}>찾는 과목이 없어요.</p>
+        ) : (
+          <div className="card">
+            <ul className="list">
+              {results.map((offering) => (
+                <li key={offering.id} className="list-item row between">
+                  <div>
+                    <div style={{ fontWeight: 500 }}>
+                      {offering.name}{" "}
+                      <span className="caption">{offering.course_code}-{offering.section}</span>
+                    </div>
+                    <div className="caption">
+                      {offering.professor} · {offering.schedule} · {offering.room}
+                    </div>
+                    <div style={{ marginTop: 6 }}>
+                      <span className="chip">{offering.dept}</span>
+                    </div>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={() => enroll(offering)}>
+                    등록
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </main>
+    </>
   );
 }
 ```
+
+(등록은 세컨더리 버튼 — 이 화면의 유일한 프라이머리는 없다. 같은 학수번호가 여러 학과에 뜨므로 학과 칩이 구분을 짊어진다.)
 
 - [ ] **Step 5: GREEN 확인**
 
@@ -1092,6 +1318,10 @@ vi.mock("../api", () => ({
     constructor(status, data) { super(); this.status = status; this.data = data; }
   },
   flattenErrors: (d) => JSON.stringify(d),
+}));
+// ClassQnaPage가 렌더하는 Nav가 useAuth를 부른다 — Provider 없이도 돌게 모킹
+vi.mock("../auth", () => ({
+  useAuth: () => ({ me: { student_id: "20211234", name: "서현정" }, logout: vi.fn() }),
 }));
 
 import { api } from "../api";
@@ -1195,21 +1425,32 @@ export default function QuestionList({ questions }) {
   return (
     <ul className="list">
       {questions.map((question) => (
-        <li key={question.id} className="list-item">
-          <div className="muted">
-            {question.week}주차 · {question.author_name} ·{" "}
-            {new Date(question.created_at).toLocaleDateString("ko-KR")}
+        <li key={question.id} className="qa-item">
+          <div className="qa-meta">
+            <span className="chip">{question.week}주차</span>
+            {question.answer
+              ? <span className="chip chip-success">답변 완료</span>
+              : <span className="chip chip-warning">답변 준비 중</span>}
+            <span className="caption">
+              {question.author_name} ·{" "}
+              {new Date(question.created_at).toLocaleDateString("ko-KR")}
+            </span>
           </div>
           <p className="q">{question.content}</p>
-          {question.answer
-            ? <p className="a">{question.answer}</p>
-            : <p className="muted">답변 준비 중</p>}
+          {question.answer && (
+            <div className="answer">
+              <span className="caption">AI 답변</span>
+              {question.answer}
+            </div>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 ```
+
+(상태를 칩으로 인코딩 — 답변 완료(Success)/준비 중(Warning). 답변은 8px 패널.)
 
 - [ ] **Step 4: ClassQnaPage 구현**
 
@@ -1219,6 +1460,7 @@ export default function QuestionList({ questions }) {
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
+import Nav from "../Nav";
 import QuestionList from "./QuestionList";
 
 const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
@@ -1271,44 +1513,51 @@ export default function ClassQnaPage() {
   };
 
   return (
-    <main>
-      <p><Link to="/">← 내 수업</Link></p>
-      <h1>{offering?.name ?? "수업"}</h1>
-      {offering && (
-        <p className="muted">
-          {offering.section}분반 · {offering.professor} · {offering.schedule}
-        </p>
-      )}
+    <>
+      <Nav />
+      <main>
+        <p className="muted"><Link to="/">← 내 수업</Link></p>
+        <h1>{offering?.name ?? "수업"}</h1>
+        {offering && (
+          <p className="muted">
+            {offering.section}분반 · {offering.professor} · {offering.schedule}
+          </p>
+        )}
 
-      <form onSubmit={submit} className="ask">
-        <textarea placeholder="수업 중 궁금했던 것을 물어보세요" value={content}
-                  maxLength={2000} onChange={(e) => setContent(e.target.value)} required />
-        <div className="row" style={{ marginTop: 8 }}>
-          <label style={{ margin: 0 }}>
-            주차{" "}
-            <select value={week} onChange={(e) => setWeek(Number(e.target.value))}>
-              {WEEKS.map((w) => <option key={w} value={w}>{w}주차</option>)}
-            </select>
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={sending}>
-            {sending ? "답변 기다리는 중…" : "질문하기"}
-          </button>
+        <div className="card" style={{ padding: 16 }}>
+          <form onSubmit={submit}>
+            <textarea placeholder="수업 중 궁금했던 것을 물어보세요" value={content}
+                      maxLength={2000} onChange={(e) => setContent(e.target.value)} required />
+            <div className="row between" style={{ marginTop: 10 }}>
+              <label style={{ margin: 0 }}>
+                주차{" "}
+                <select value={week} onChange={(e) => setWeek(Number(e.target.value))}>
+                  {WEEKS.map((w) => <option key={w} value={w}>{w}주차</option>)}
+                </select>
+              </label>
+              <button type="submit" className="btn btn-primary" disabled={sending}>
+                {sending ? "답변 기다리는 중…" : "질문하기"}
+              </button>
+            </div>
+            {error && <p className="error">{error}</p>}
+          </form>
         </div>
-        {error && <p className="error">{error}</p>}
-      </form>
 
-      <button type="button" className="link" onClick={() => setShowPast((v) => !v)}>
-        {showPast ? "지난 학기 질문 닫기" : "지난 학기 질문 보기"}
-      </button>
-      {showPast && null /* Task 5에서 <PastQuestions classId={id} /> 로 교체 */}
+        <p style={{ marginTop: 16 }}>
+          <button type="button" className="link" onClick={() => setShowPast((v) => !v)}>
+            {showPast ? "지난 학기 질문 닫기" : "지난 학기 질문 보기"}
+          </button>
+        </p>
+        {showPast && null /* Task 5에서 <PastQuestions classId={id} /> 로 교체 */}
 
-      {page && page.count === 0
-        ? <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
-        : <QuestionList questions={questions} />}
-      {page?.next && (
-        <button type="button" className="btn" onClick={loadMore}>더 보기</button>
-      )}
-    </main>
+        {page && page.count === 0
+          ? <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
+          : <div className="card"><QuestionList questions={questions} /></div>}
+        {page?.next && (
+          <p><button type="button" className="btn btn-sm" onClick={loadMore}>더 보기</button></p>
+        )}
+      </main>
+    </>
   );
 }
 ```
@@ -1457,8 +1706,9 @@ export default function PastQuestions({ classId }) {
     return <p className="muted">이전 학기 기록이 없어요.</p>;
 
   return (
-    <section className="past">
-      <div className="row">
+    <section style={{ marginTop: 4 }}>
+      <span className="overline">지난 학기 · 읽기 전용</span>
+      <div className="row" style={{ marginTop: 10 }}>
         <label style={{ margin: 0 }}>
           학기{" "}
           <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
@@ -1480,8 +1730,8 @@ export default function PastQuestions({ classId }) {
       </div>
 
       {page && (page.count === 0
-        ? <p className="muted">해당하는 질문이 없어요.</p>
-        : <QuestionList questions={page.results} />)}
+        ? <p className="muted" style={{ marginTop: 12 }}>해당하는 질문이 없어요.</p>
+        : <div className="card"><QuestionList questions={page.results} /></div>)}
     </section>
   );
 }
@@ -1803,8 +2053,8 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 - [ ] `cd qna-service && python -m pytest` 전부 통과 (65개)
 - [ ] `docker build -f Dockerfile.qna .` 성공 + 컨테이너 기동·SPA 200
 - [ ] 설계 §8의 화면 4개 전부 존재: 로그인/회원가입 · 수업 등록(검색) · 내 수업 · 수업 Q&A(+지난 학기 토글)
-- [ ] 설계 §9 에러·빈 상태: "찾는 과목이 없어요" · "첫 질문을 남겨보세요" · "답변 준비 중" · 주차 400 인라인 표시
-- [ ] 디자인 원칙 준수: 카드·그림자·그라디언트·이모지 없음, 포인트 컬러 1개(styles.css의 `--accent`뿐), 시스템 폰트
+- [ ] 에러·빈 상태: "찾는 과목이 없어요" · "첫 질문을 남겨보세요" · "답변 준비 중"(Warning 칩) · 주차 400 인라인 표시
+- [ ] Genesis 준수: 인디고는 인터랙티브에만 + 화면당 프라이머리 1개 · 라디우스 위계(12/6/pill/8) · 정적 그림자 없음 · 순수 #000/#fff 텍스트 없음 · General Sans+DM Sans 로드(한글 Pretendard 폴백) · 답변 상태 칩 인코딩
 - [ ] `arnav-server-starter/` 아래 파일 무변경
 - [ ] Railway에서 실 도메인으로 가입→질문→실 AI 답변까지 확인 (Task 8-7)
 
