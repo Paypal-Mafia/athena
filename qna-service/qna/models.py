@@ -34,12 +34,73 @@ class Question(models.Model):
         return f"[{self.week}주차] {self.content[:30]}"
 
 
+class ClassMaterial(models.Model):
+    """한 사람이 올린 한 주차의 강의자료.
+
+    자료는 수업이 아니라 **올린 사람**에게 매인다. 강의자료는 교수 저작물이라
+    학생끼리 공유하면 저작권 침해다. 원본은 올린 사람만 보고, 이 자료를 근거로
+    만들어진 질문·답변만 수업 단위로 공유된다.
+
+    PDF 원본은 보관하지 않는다. 뷰어가 추출 텍스트를 그리고 근거를 그 위에
+    칠하므로 원본이 필요 없고, 저작물을 서버에 쌓지 않는 편이 낫다.
+    """
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                              related_name="materials")
+    class_offering = models.ForeignKey("classes.ClassOffering", on_delete=models.CASCADE,
+                                       related_name="materials")
+    week = models.PositiveSmallIntegerField(
+        "주차", validators=[MinValueValidator(MIN_WEEK), MaxValueValidator(MAX_WEEK)]
+    )
+    filename = models.CharField("파일명", max_length=255)
+    pages = models.JSONField("페이지별 텍스트", default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "강의자료"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "class_offering", "week"],
+                name="uniq_material_per_owner_week",
+            )
+        ]
+
+    def __str__(self):
+        return f"[{self.week}주차] {self.filename}"
+
+    @property
+    def page_count(self):
+        return len(self.pages)
+
+    def page_text(self, number):
+        """JSON 키는 문자열로 저장되므로 정수 페이지 번호를 문자열로 맞춰 찾는다."""
+        return self.pages.get(str(number), "")
+
+    def page_map(self):
+        """{정수 페이지 번호: 텍스트}. 프롬프트 구성과 근거 검증이 정수 키를 쓴다."""
+        return {int(number): text for number, text in self.pages.items()}
+
+    @classmethod
+    def material_for(cls, user, class_offering, week):
+        """이 사람이 이 주차에 올린 자료. 없으면 None."""
+        return cls.objects.filter(
+            owner=user, class_offering=class_offering, week=week
+        ).first()
+
+
 class Answer(models.Model):
-    """질문당 AI 답변 1개. 생성에 실패하면 아예 만들지 않는다."""
+    """질문당 AI 답변 1개. 생성에 실패하면 아예 만들지 않는다.
+
+    근거는 페이지 번호와 짧은 인용문만 남긴다. 이 둘은 질문·답변과 함께
+    공유되지만, 그것을 자료 위에 칠하는 일은 자기 자료를 가진 사람만 할 수
+    있다 — 원본을 공유하지 않는다는 설계가 여기서도 지켜진다.
+    """
 
     question = models.OneToOneField(Question, on_delete=models.CASCADE,
                                     related_name="answer")
     content = models.TextField("답변 내용")
+    evidence_page = models.PositiveSmallIntegerField("근거 페이지", null=True, blank=True)
+    evidence_quote = models.TextField("근거 인용문", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

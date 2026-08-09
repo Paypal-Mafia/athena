@@ -1,13 +1,27 @@
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import MAX_WEEK, MIN_WEEK, Answer, Question
+from .models import MAX_WEEK, MIN_WEEK, Answer, ClassMaterial, Question
 from .permissions import require_enrollment, require_lineage_enrollment
-from .serializers import QuestionCreateSerializer, QuestionSerializer
+from .serializers import (
+    MaterialDetailSerializer,
+    MaterialSummarySerializer,
+    MaterialUploadSerializer,
+    QuestionCreateSerializer,
+    QuestionSerializer,
+)
 from .services.answer import generate_answer
+from .services.material import MaterialError, extract_pages
+
+
+def _my_materials(user, offering):
+    """{주차: 내 자료}. 근거를 칠할 자리를 찾는 데 쓴다 — 남의 자료는 들어오지 않는다."""
+    return {m.week: m for m in ClassMaterial.objects.filter(
+        owner=user, class_offering=offering)}
 
 
 class ClassQuestionsView(APIView):
@@ -21,7 +35,10 @@ class ClassQuestionsView(APIView):
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(questions, request)
         return paginator.get_paginated_response(
-            QuestionSerializer(page, many=True).data
+            QuestionSerializer(
+                page, many=True,
+                context={"materials": _my_materials(request.user, offering)},
+            ).data
         )
 
     def post(self, request, class_id):
@@ -36,14 +53,71 @@ class ClassQuestionsView(APIView):
             content=form.validated_data["content"],
         )
 
+        # 이 주차 자료를 올려뒀으면 그 전문을 근거로 삼는다. 없으면 수업 맥락만으로 답한다.
+        material = ClassMaterial.material_for(request.user, offering, question.week)
+        pages = material.page_map() if material else None
+
         # 답변 생성이 실패해도 질문은 이미 저장됐다. Answer만 안 생긴다.
-        text = generate_answer(offering, question.content, question.week)
-        if text:
-            Answer.objects.create(question=question, content=text)
+        draft = generate_answer(offering, question.content, question.week, pages)
+        if draft:
+            Answer.objects.create(
+                question=question,
+                content=draft["content"],
+                evidence_page=draft["evidence_page"],
+                evidence_quote=draft["evidence_quote"],
+            )
 
         question.refresh_from_db()
-        return Response(QuestionSerializer(question).data,
+        return Response(
+            QuestionSerializer(
+                question,
+                context={"materials": {question.week: material} if material else {}},
+            ).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ClassMaterialsView(APIView):
+    """내가 이 수업에 올린 주차별 강의자료의 목록과 업로드."""
+
+    def get(self, request, class_id):
+        offering = require_enrollment(request.user, class_id)
+        materials = (ClassMaterial.objects
+                     .filter(owner=request.user, class_offering=offering)
+                     .order_by("week"))
+        return Response(MaterialSummarySerializer(materials, many=True).data)
+
+    def post(self, request, class_id):
+        offering = require_enrollment(request.user, class_id)
+        form = MaterialUploadSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+
+        try:
+            pages = extract_pages(form.validated_data["file"])
+        except MaterialError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 같은 주차를 다시 올리면 갈아끼운다. 둘이 남으면 어느 쪽이 근거인지 모호해진다.
+        material, _ = ClassMaterial.objects.update_or_create(
+            owner=request.user, class_offering=offering, week=form.validated_data["week"],
+            defaults={
+                "filename": form.validated_data["file"].name,
+                "pages": {str(number): text for number, text in pages.items()},
+            },
+        )
+        return Response(MaterialSummarySerializer(material).data,
                         status=status.HTTP_201_CREATED)
+
+
+class ClassMaterialDetailView(APIView):
+    """뷰어가 그릴 한 주차 자료. 올린 본인에게만 내려간다."""
+
+    def get(self, request, class_id, week):
+        offering = require_enrollment(request.user, class_id)
+        material = ClassMaterial.material_for(request.user, offering, week)
+        if material is None:
+            raise Http404("올린 자료가 없습니다.")
+        return Response(MaterialDetailSerializer(material).data)
 
 
 class QuestionDetailView(APIView):

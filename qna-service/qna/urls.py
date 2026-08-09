@@ -1,10 +1,18 @@
 from django.urls import path
 
-from .views import ClassQuestionsView, QuestionDetailView, RelatedQuestionsView
+from .views import (
+    ClassMaterialDetailView,
+    ClassMaterialsView,
+    ClassQuestionsView,
+    QuestionDetailView,
+    RelatedQuestionsView,
+)
 
 class_urlpatterns = [
     path("<int:class_id>/questions", ClassQuestionsView.as_view()),
     path("<int:class_id>/related-questions", RelatedQuestionsView.as_view()),
+    path("<int:class_id>/materials", ClassMaterialsView.as_view()),
+    path("<int:class_id>/materials/<int:week>", ClassMaterialDetailView.as_view()),
 ]
 
 question_urlpatterns = [

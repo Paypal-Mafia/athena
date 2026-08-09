@@ -1,7 +1,15 @@
+import json
+
 import pytest
 
-from qna.models import Question
+from qna.models import ClassMaterial, Question
 from qna.services import answer as answer_service
+
+
+def _reply(**fields):
+    payload = {"answer": "1~7주차입니다.", "evidence_page": 0, "evidence_quote": ""}
+    payload.update(fields)
+    return json.dumps(payload, ensure_ascii=False)
 
 
 @pytest.mark.django_db
@@ -39,7 +47,7 @@ def test_question_gets_answer_when_model_responds(
     auth_client, offering, enrollment, monkeypatch
 ):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: "1~7주차입니다.")
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply())
 
     response = auth_client.post(f"/api/classes/{offering.id}/questions", {
         "content": "중간고사 범위가 어디까지인가요?", "week": 7,
@@ -47,6 +55,112 @@ def test_question_gets_answer_when_model_responds(
 
     assert response.status_code == 201
     assert response.json()["answer"] == "1~7주차입니다."
+    assert response.json()["evidence"] is None   # 자료를 안 올렸으니 근거가 없다
+
+
+# ── 강의자료 근거 ────────────────────────────────────────────
+
+@pytest.mark.django_db
+def test_my_material_is_sent_to_the_model(auth_client, offering, enrollment, user, monkeypatch):
+    """자료를 올렸으면 그 주차 자료가 프롬프트에 실려야 한다.
+    이게 빠지면 ChatGPT에 과목명만 알려주고 묻는 것과 같아진다."""
+    ClassMaterial.objects.create(
+        owner=user, class_offering=offering, week=7,
+        filename="7주차.pdf", pages={"1": "힙 정렬은 제자리 정렬이다"},
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    seen = {}
+
+    def capture(prompt):
+        seen["prompt"] = prompt
+        return _reply()
+
+    monkeypatch.setattr(answer_service, "_call_model", capture)
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "힙 정렬이 뭔가요?", "week": 7,
+    }, format="json")
+
+    assert "힙 정렬은 제자리 정렬이다" in seen["prompt"]
+
+
+@pytest.mark.django_db
+def test_material_of_a_different_week_is_not_used(
+    auth_client, offering, enrollment, user, monkeypatch
+):
+    ClassMaterial.objects.create(
+        owner=user, class_offering=offering, week=3,
+        filename="3주차.pdf", pages={"1": "3주차 내용"},
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    seen = {}
+    monkeypatch.setattr(answer_service, "_call_model",
+                        lambda prompt: (seen.setdefault("prompt", prompt), _reply())[1])
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "질문", "week": 7,
+    }, format="json")
+
+    assert "3주차 내용" not in seen["prompt"]
+
+
+@pytest.mark.django_db
+def test_answer_carries_evidence_with_highlight_spans(
+    auth_client, offering, enrollment, user, monkeypatch
+):
+    """근거 인용문이 자료에서 찾아지면 칠할 구간까지 함께 내려간다."""
+    ClassMaterial.objects.create(
+        owner=user, class_offering=offering, week=7,
+        filename="7주차.pdf",
+        pages={"1": "머리말", "2": "우선순위 큐를 무순리스트로 구현\n실행시간"},
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply(
+        answer="무순리스트로 구현합니다.", evidence_page=2,
+        evidence_quote="우선순위 큐를 무순리스트로 구현",
+    ))
+
+    response = auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "어떻게 구현하나요?", "week": 7,
+    }, format="json")
+
+    evidence = response.json()["evidence"]
+    assert evidence["page"] == 2
+    assert evidence["quote"] == "우선순위 큐를 무순리스트로 구현"
+    assert evidence["spans"] == [[0, 17]]
+
+
+@pytest.mark.django_db
+def test_evidence_has_no_spans_for_a_reader_without_the_material(
+    offering, enrollment, user, other_user, monkeypatch
+):
+    """근거 인용문은 공유되지만, 칠할 자리는 자기 자료가 있는 사람에게만 생긴다.
+    원본을 공유하지 않는다는 설계가 API에서도 지켜져야 한다."""
+    from classes.models import Enrollment
+    from rest_framework.test import APIClient
+
+    ClassMaterial.objects.create(
+        owner=user, class_offering=offering, week=7,
+        filename="7주차.pdf", pages={"2": "우선순위 큐를 무순리스트로 구현"},
+    )
+    question = Question.objects.create(
+        class_offering=offering, author=user, week=7, content="어떻게 구현하나요?"
+    )
+    from qna.models import Answer
+    Answer.objects.create(
+        question=question, content="무순리스트로 구현합니다.",
+        evidence_page=2, evidence_quote="우선순위 큐를 무순리스트로 구현",
+    )
+    Enrollment.objects.create(user=other_user, class_offering=offering)
+    reader = APIClient()
+    reader.force_authenticate(user=other_user)
+
+    response = reader.get(f"/api/classes/{offering.id}/questions")
+
+    evidence = response.json()["results"][0]["evidence"]
+    assert evidence["page"] == 2
+    assert evidence["quote"] == "우선순위 큐를 무순리스트로 구현"
+    assert evidence["spans"] == []   # 남의 자료는 볼 수 없으니 칠할 자리가 없다
 
 
 @pytest.mark.django_db
