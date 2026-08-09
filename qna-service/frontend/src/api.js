@@ -31,7 +31,14 @@ export async function api(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text; // HTML 에러 페이지 등 — 원문을 그대로 담는다 (flattenErrors가 문자열 처리)
+    }
+  }
   if (!response.ok) throw new ApiError(response.status, data);
   return data;
 }

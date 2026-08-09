@@ -54,6 +54,16 @@ describe("api", () => {
     fetch.mockReturnValue(Promise.resolve(new Response(null, { status: 204 })));
     expect(await api("POST", "/auth/logout")).toBeNull();
   });
+
+  it("JSON이 아닌 에러 본문(HTML 502 등)도 ApiError로 감싼다", async () => {
+    fetch.mockReturnValue(Promise.resolve(new Response(
+      "<html><body>Bad Gateway</body></html>", { status: 502 },
+    )));
+    const err = await api("GET", "/classes/mine").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(502);
+    expect(flattenErrors(err.data)).toContain("Bad Gateway");
+  });
 });
 
 describe("flattenErrors", () => {
