@@ -14,7 +14,7 @@ vi.mock("../auth", () => ({
   useAuth: () => ({ me: { student_id: "20211234", name: "서현정" }, logout: vi.fn() }),
 }));
 
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import EnrollPage from "./EnrollPage";
 
 const OFFERING = {
@@ -66,5 +66,15 @@ describe("EnrollPage", () => {
 
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith("POST", "/classes/1563/enroll"));
+  });
+
+  it("검색이 실패하면 에러 메시지를 보여준다", async () => {
+    api.mockRejectedValue(new ApiError(500, { detail: "서버 오류가 났어요." }));
+    renderPage();
+
+    await search("알고리즘");
+
+    await waitFor(() =>
+      expect(screen.getByText("서버 오류가 났어요.")).toBeInTheDocument());
   });
 });

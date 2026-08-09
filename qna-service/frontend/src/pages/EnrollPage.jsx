@@ -12,7 +12,11 @@ export default function EnrollPage() {
   const search = async (event) => {
     event.preventDefault();
     setError("");
-    setResults(await api("GET", `/classes/search?q=${encodeURIComponent(query)}`));
+    try {
+      setResults(await api("GET", `/classes/search?q=${encodeURIComponent(query)}`));
+    } catch (err) {
+      setError(err instanceof ApiError ? flattenErrors(err.data) : "서버에 연결할 수 없어요.");
+    }
   };
 
   const enroll = async (offering) => {
