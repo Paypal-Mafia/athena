@@ -37,6 +37,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -104,6 +105,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Railway 등 TLS 종료 프록시 뒤에서는 Origin 검증이 http로 계산돼 모든 POST가 403이 된다.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# DEBUG가 아니라 실제 Railway 배포 여부로 게이트 — 그래야 로컬/테스트에서 DJANGO_DEBUG를 안 켜도
+# (예: CI가 기본값 False로 pytest를 돌려도) http 테스트 요청이 https로 리다이렉트되지 않는다.
+SECURE_SSL_REDIRECT = bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME"))
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+# 프론트와 백엔드가 같은 오리진이다(Django가 Vite 빌드를 직접 서빙 — Dockerfile.qna).
+# 그래서 CORS도, SameSite=None 크로스사이트 쿠키도 필요 없다. 기본값 Lax가 CSRF 방어에
+# 더 안전하고, 서드파티 쿠키를 막는 브라우저(사파리 기본, 파이어폭스)에서도 로그인이 살아 있다.
+# 프론트를 별도 도메인으로 분리하게 되면 그때 CORS와 SameSite=None을 함께 들여와야 한다.
