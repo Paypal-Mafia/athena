@@ -4,13 +4,16 @@ import QuestionList from "./QuestionList";
 
 const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
 
+// 고정 모드는 좁은 칸에 들어간다. 다 그리면 질문 입력이 첫 화면 밖으로 밀려난다.
+const COMPACT_LIMIT = 5;
+
 /** 같은 과목 지난 학기의 질문. 읽기 전용.
  *
  * week를 받으면 "주차 고정 모드"가 된다 — 학기를 스스로 가장 최근 것으로 고르고
  * 주차 선택기를 감춘다. 작업 공간에서는 자료를 보다 막힌 순간 선배 질문이 이미
  * 떠 있어야 의미가 있어서, 손으로 고르게 하지 않는다.
  */
-export default function PastQuestions({ classId, week: lockedWeek }) {
+export default function PastQuestions({ classId, week: lockedWeek, onSelect }) {
   const locked = lockedWeek !== undefined;
   const [offerings, setOfferings] = useState(null); // null = 불러오는 중
   const [selectedId, setSelectedId] = useState("");
@@ -82,7 +85,16 @@ export default function PastQuestions({ classId, week: lockedWeek }) {
         ? <p className="muted" style={{ marginTop: 12 }}>
             {locked ? "이 주차에 쌓인 선배 질문이 아직 없어요." : "해당하는 질문이 없어요."}
           </p>
-        : <div className="card"><QuestionList questions={page.results} /></div>)}
+        : <div className="card">
+            <QuestionList
+              questions={locked ? page.results.slice(0, COMPACT_LIMIT) : page.results}
+              compact={locked}
+              onSelect={onSelect}
+            />
+            {locked && page.count > COMPACT_LIMIT && (
+              <p className="caption">외 {page.count - COMPACT_LIMIT}건</p>
+            )}
+          </div>)}
     </section>
   );
 }

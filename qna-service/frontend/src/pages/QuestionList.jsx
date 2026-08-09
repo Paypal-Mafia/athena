@@ -3,11 +3,13 @@
  * onSelect를 받으면 각 항목이 눌리는 요소가 된다 — 지난 문답을 골라 그 근거를
  * 자료 위에 다시 띄우기 위한 통로다. 안 받으면 읽기 전용 목록으로 남는다.
  */
-export default function QuestionList({ questions, onSelect }) {
+export default function QuestionList({ questions, onSelect, compact = false }) {
   return (
-    <ul className="list">
+    <ul className={compact ? "list list-compact" : "list"}>
       {questions.map((question) => {
-        const body = (
+        // 좁은 칸(작업 공간의 선배 질문)에서는 질문만 그린다. 칩·작성자·답변까지
+        // 다 그리면 질문 입력이 첫 화면 밖으로 밀려난다.
+        const body = compact ? <p className="q">{question.content}</p> : (
           <>
             <div className="qa-meta">
               <span className="chip">{question.week}주차</span>

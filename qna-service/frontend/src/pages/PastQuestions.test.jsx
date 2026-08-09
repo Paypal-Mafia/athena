@@ -99,6 +99,24 @@ describe("PastQuestions", () => {
       expect(api).toHaveBeenCalledWith("GET", "/classes/41/related-questions?week=9"));
   });
 
+  it("week를 받으면 몇 건만 간추려 보여준다", async () => {
+    // 좁은 칸이라 다 그리면 질문 입력이 첫 화면 밖으로 밀려난다
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      ...PAST_Q, id: 200 + i, content: `선배 질문 ${i}`,
+    }));
+    api.mockImplementation((method, path) => {
+      if (path === "/classes/7/related-offerings") return Promise.resolve([LAST_YEAR]);
+      if (path.startsWith("/classes/41/related-questions"))
+        return Promise.resolve({ count: many.length, next: null, previous: null, results: many });
+      return Promise.resolve(null);
+    });
+
+    render(<PastQuestions classId="7" week={3} />);
+    await waitFor(() => expect(screen.getByText("선배 질문 0")).toBeInTheDocument());
+
+    expect(screen.queryByText("선배 질문 8")).not.toBeInTheDocument();
+  });
+
   it("week를 받으면 주차 선택기를 보여주지 않는다", async () => {
     api.mockImplementation((method, path) => {
       if (path === "/classes/7/related-offerings") return Promise.resolve([LAST_YEAR]);

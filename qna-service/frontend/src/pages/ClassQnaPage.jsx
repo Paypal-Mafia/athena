@@ -145,7 +145,7 @@ export default function ClassQnaPage() {
           <section className="workspace-side">
             <div className="card past-mini">
               <span className="overline">선배들이 이 주차에 많이 한 질문</span>
-              <PastQuestions classId={id} week={week} />
+              <PastQuestions classId={id} week={week} onSelect={showEvidence} />
             </div>
 
             <div className="card answer-panel">

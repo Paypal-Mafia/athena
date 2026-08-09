@@ -243,9 +243,10 @@ main:has(.workspace) { max-width: 1080px; }
 .workspace-material { padding: 16px; position: sticky; top: 64px; }
 .workspace-side { display: flex; flex-direction: column; gap: 16px; }
 .workspace-side > .card { padding: 16px; }
-.past-mini .qa-item { padding: 10px 0; }
 .past-mini .card { border: none; margin-top: 8px; }
-.past-mini .answer { display: none; }   /* 목록에선 질문만 — 답변은 눌러서 본다 */
+.past-mini .caption { display: block; padding: 6px 0 0; }
+.list-compact .qa-item { padding: 7px 0; }
+.list-compact .q { font-size: 14px; font-weight: 400; }
 
 /* 자료 뷰어 — 추출 텍스트를 그리고 근거를 그 위에 칠한다 */
 .viewer { margin-top: 10px; }

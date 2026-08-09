@@ -44,4 +44,24 @@ describe("QuestionList", () => {
 
     expect(screen.getByText(/2쪽/)).toBeInTheDocument();
   });
+
+  it("compact 모드는 질문만 보여준다", () => {
+    // 작업 공간의 선배 질문 칸은 좁다. 칩·작성자·답변까지 다 그리면 질문 입력이
+    // 첫 화면 밖으로 밀려난다 — 실제로 브라우저에서 확인하고 잡은 문제다.
+    render(<QuestionList questions={[ANSWERED]} compact />);
+
+    expect(screen.getByText(/퀵정렬 최악/)).toBeInTheDocument();
+    expect(screen.queryByText("답변 완료")).not.toBeInTheDocument();
+    expect(screen.queryByText(/최성재/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/피벗이 치우치기/)).not.toBeInTheDocument();
+  });
+
+  it("compact 모드에서도 고를 수 있다", () => {
+    const onSelect = vi.fn();
+    render(<QuestionList questions={[ANSWERED]} compact onSelect={onSelect} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /퀵정렬 최악/ }));
+
+    expect(onSelect).toHaveBeenCalledWith(ANSWERED);
+  });
 });
