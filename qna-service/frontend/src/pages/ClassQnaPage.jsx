@@ -22,13 +22,17 @@ export default function ClassQnaPage() {
     if (!location.state?.offering) {
       // 새로고침으로 들어오면 state가 없다 — 내 수업 목록에서 되찾는다
       api("GET", "/classes/mine").then((mine) =>
-        setOffering(mine.find((c) => String(c.id) === id) ?? null));
+        setOffering(mine.find((c) => String(c.id) === id) ?? null)).catch(() => {});
     }
     api("GET", "/semester/current").then((s) => setWeek(s.week)).catch(() => {});
-    api("GET", `/classes/${id}/questions`).then((p) => {
-      setPage(p);
-      setQuestions(p.results);
-    });
+    api("GET", `/classes/${id}/questions`)
+      .then((p) => {
+        setPage(p);
+        setQuestions(p.results);
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? flattenErrors(err.data) : "질문을 불러오지 못했어요.");
+      });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMore = async () => {

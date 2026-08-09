@@ -14,7 +14,7 @@ vi.mock("../auth", () => ({
   useAuth: () => ({ me: { student_id: "20211234", name: "서현정" }, logout: vi.fn() }),
 }));
 
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import ClassQnaPage from "./ClassQnaPage";
 
 const OFFERING = {
@@ -97,5 +97,18 @@ describe("ClassQnaPage", () => {
 
     await waitFor(() =>
       expect(screen.getByText("새 질문입니다")).toBeInTheDocument());
+  });
+
+  it("질문 목록을 불러오지 못하면 에러 메시지를 보여준다", async () => {
+    api.mockImplementation((method, path) => {
+      if (path === "/classes/mine") return Promise.resolve([OFFERING]);
+      if (path === "/semester/current")
+        return Promise.resolve({ year: 2026, semester: "2학기", week: 3 });
+      return Promise.reject(new ApiError(500, { detail: "질문을 불러오지 못했어요." }));
+    });
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText(/질문을 불러오지 못했어요/)).toBeInTheDocument());
   });
 });
