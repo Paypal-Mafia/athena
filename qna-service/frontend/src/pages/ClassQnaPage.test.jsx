@@ -114,8 +114,12 @@ describe("ClassQnaPage", () => {
       { target: { value: "새 질문입니다" } });
     fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
 
+    // textarea 자체의 텍스트로도 통과해버리는 함정을 피하려고, 목록(ul[role=list]) 안을
+    // 명시적으로 겨냥하고 빈 상태 문구가 사라졌는지도 함께 확인한다.
+    const list = await screen.findByRole("list");
     await waitFor(() =>
-      expect(screen.getByText("새 질문입니다")).toBeInTheDocument());
+      expect(within(list).getByText("새 질문입니다")).toBeInTheDocument());
+    expect(screen.queryByText(/아직 질문이 없어요/)).toBeNull();
   });
 
   it("질문 목록을 불러오지 못하면 에러 메시지를 보여준다", async () => {
