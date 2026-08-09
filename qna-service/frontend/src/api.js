@@ -18,8 +18,11 @@ function csrfToken() {
 }
 
 export async function api(method, path, body) {
+  // 파일 업로드는 multipart라 직렬화하면 안 된다. 경계 문자열은 브라우저가
+  // 정하므로 Content-Type도 직접 달지 않는다 — 달면 multipart가 깨진다.
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     const token = csrfToken();
     if (token) headers["X-CSRFToken"] = token;
@@ -28,7 +31,7 @@ export async function api(method, path, body) {
     method,
     headers,
     credentials: "same-origin",
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : (isForm ? body : JSON.stringify(body)),
   });
   const text = await response.text();
   let data = null;

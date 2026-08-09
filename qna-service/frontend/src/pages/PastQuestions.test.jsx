@@ -67,6 +67,51 @@ describe("PastQuestions", () => {
       expect(api).toHaveBeenCalledWith("GET", "/classes/41/related-questions?week=3"));
   });
 
+  // ── 주차 고정 모드 (작업 공간에서 쓰는 방식) ──────────────────
+
+  it("week를 받으면 가장 최근 지난 학기를 스스로 골라 바로 보여준다", async () => {
+    // 작업 공간에서는 학기를 손으로 고르게 하지 않는다. 자료를 보다 막힌 순간
+    // 선배 질문이 이미 떠 있어야 의미가 있다.
+    api.mockImplementation((method, path) => {
+      if (path === "/classes/7/related-offerings") return Promise.resolve([LAST_YEAR]);
+      if (path.startsWith("/classes/41/related-questions"))
+        return Promise.resolve({ count: 1, next: null, previous: null, results: [PAST_Q] });
+      return Promise.resolve(null);
+    });
+
+    render(<PastQuestions classId="7" week={3} />);
+
+    await waitFor(() =>
+      expect(screen.getByText("작년 3주차 질문")).toBeInTheDocument());
+  });
+
+  it("week를 받으면 그 주차로 걸러 불러온다", async () => {
+    api.mockImplementation((method, path) => {
+      if (path === "/classes/7/related-offerings") return Promise.resolve([LAST_YEAR]);
+      if (path.startsWith("/classes/41/related-questions"))
+        return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
+      return Promise.resolve(null);
+    });
+
+    render(<PastQuestions classId="7" week={9} />);
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("GET", "/classes/41/related-questions?week=9"));
+  });
+
+  it("week를 받으면 주차 선택기를 보여주지 않는다", async () => {
+    api.mockImplementation((method, path) => {
+      if (path === "/classes/7/related-offerings") return Promise.resolve([LAST_YEAR]);
+      return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
+    });
+
+    render(<PastQuestions classId="7" week={3} />);
+    await waitFor(() => expect(api).toHaveBeenCalledWith(
+      "GET", "/classes/41/related-questions?week=3"));
+
+    expect(screen.queryByRole("combobox", { name: /주차/ })).not.toBeInTheDocument();
+  });
+
   it("계보를 불러오지 못하면 에러 메시지를 보여준다", async () => {
     api.mockRejectedValue(new Error("network"));
     render(<PastQuestions classId="7" />);

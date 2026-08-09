@@ -39,6 +39,28 @@ describe("api", () => {
     expect(JSON.parse(init.body).student_id).toBe("20211234");
   });
 
+  it("FormData는 직렬화하지 않고 그대로 보낸다", async () => {
+    // 파일 업로드는 multipart여야 한다. JSON으로 감싸면 파일이 사라진다.
+    fetch.mockReturnValue(ok({}));
+    const form = new FormData();
+    form.append("week", "5");
+
+    await api("POST", "/classes/1/materials", form);
+
+    const [, init] = fetch.mock.calls[0];
+    expect(init.body).toBe(form);
+  });
+
+  it("FormData에는 Content-Type을 달지 않는다", async () => {
+    // 경계 문자열은 브라우저가 정한다. 직접 달면 multipart가 깨진다.
+    fetch.mockReturnValue(ok({}));
+
+    await api("POST", "/classes/1/materials", new FormData());
+
+    const [, init] = fetch.mock.calls[0];
+    expect(init.headers["Content-Type"]).toBeUndefined();
+  });
+
   it("실패 응답은 상태·본문을 담은 ApiError를 던진다", async () => {
     fetch.mockReturnValue(Promise.resolve(new Response(
       JSON.stringify({ detail: "수강 중인 수업만 볼 수 있습니다." }),

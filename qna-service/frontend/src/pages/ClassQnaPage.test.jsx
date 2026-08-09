@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -24,15 +24,25 @@ const OFFERING = {
 };
 const UNANSWERED = {
   id: 1, week: 2, content: "중간고사 범위가 어디까지인가요?",
-  author_name: "서현정", created_at: "2026-09-10T10:00:00+09:00", answer: null,
+  author_name: "서현정", created_at: "2026-09-10T10:00:00+09:00",
+  answer: null, evidence: null,
 };
 const ANSWERED = {
   id: 2, week: 3, content: "퀵정렬 최악 시간복잡도가 왜 n^2인가요?",
   author_name: "최성재", created_at: "2026-09-17T10:00:00+09:00",
   answer: "피벗이 항상 최솟값/최댓값으로 뽑히면 분할이 1:n-1로 치우치기 때문입니다.",
+  evidence: null,
+};
+const MATERIAL = {
+  week: 3, filename: "3주차.pdf", page_count: 3,
+  pages: {
+    1: "우선순위 큐 ADT",
+    2: "우선순위 큐를 무순리스트로 구현\n실행시간",
+    3: "성능 요약",
+  },
 };
 
-function mockBackend({ questions = [UNANSWERED, ANSWERED], week = 3 } = {}) {
+function mockBackend({ questions = [UNANSWERED, ANSWERED], week = 3, material = null } = {}) {
   api.mockImplementation((method, path) => {
     if (path === "/classes/mine") return Promise.resolve([OFFERING]);
     if (path === "/semester/current")
@@ -41,6 +51,15 @@ function mockBackend({ questions = [UNANSWERED, ANSWERED], week = 3 } = {}) {
       return Promise.resolve({
         count: questions.length, next: null, previous: null, results: questions,
       });
+    if (path === "/classes/7/materials" && method === "GET")
+      return Promise.resolve(material ? [{ week: material.week, filename: material.filename,
+                                           page_count: material.page_count }] : []);
+    if (path.startsWith("/classes/7/materials/") && method === "GET") {
+      const asked = Number(path.split("/").pop());
+      if (material && material.week === asked) return Promise.resolve(material);
+      return Promise.reject(new ApiError(404, { detail: "올린 자료가 없습니다." }));
+    }
+    if (path === "/classes/7/related-offerings") return Promise.resolve([]);
     return Promise.resolve(null);
   });
 }
@@ -104,11 +123,123 @@ describe("ClassQnaPage", () => {
       if (path === "/classes/mine") return Promise.resolve([OFFERING]);
       if (path === "/semester/current")
         return Promise.resolve({ year: 2026, semester: "2학기", week: 3 });
+      if (path === "/classes/7/materials") return Promise.resolve([]);
       return Promise.reject(new ApiError(500, { detail: "질문을 불러오지 못했어요." }));
     });
     renderPage();
 
     await waitFor(() =>
       expect(screen.getByText(/질문을 불러오지 못했어요/)).toBeInTheDocument());
+  });
+
+  // ── 강의자료 ──────────────────────────────────────────────
+
+  it("이 주차 자료가 없으면 업로드를 안내한다", async () => {
+    mockBackend();
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText(/강의자료를 올리면/)).toBeInTheDocument());
+  });
+
+  it("원본은 본인만 본다는 것을 화면에 밝힌다", async () => {
+    mockBackend();
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText(/본인만/)).toBeInTheDocument());
+  });
+
+  it("이 주차 자료가 있으면 뷰어에 첫 페이지를 보여준다", async () => {
+    mockBackend({ material: MATERIAL });
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText("우선순위 큐 ADT")).toBeInTheDocument());
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+  });
+
+  it("답변에 근거가 있으면 근거 페이지로 옮기고 그 구간을 강조한다", async () => {
+    mockBackend({ questions: [], material: MATERIAL });
+    const { container } = renderPage();
+    await waitFor(() => screen.getByRole("button", { name: "질문하기" }));
+
+    const created = {
+      id: 9, week: 3, content: "어떻게 구현하나요?", author_name: "서현정",
+      created_at: "2026-09-17T10:00:00+09:00",
+      answer: "무순리스트로 구현합니다.",
+      evidence: { page: 2, quote: "우선순위 큐를 무순리스트로 구현", spans: [[0, 17]] },
+    };
+    api.mockImplementation((method, path) =>
+      method === "POST" && path === "/classes/7/questions"
+        ? Promise.resolve(created)
+        : Promise.resolve(null));
+
+    fireEvent.change(screen.getByPlaceholderText(/궁금했던 것/),
+      { target: { value: "어떻게 구현하나요?" } });
+    fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
+
+    await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
+    const marks = container.querySelectorAll("mark");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveTextContent("우선순위 큐를 무순리스트로 구현");
+  });
+
+  it("근거 없는 답변은 보던 페이지를 그대로 둔다", async () => {
+    mockBackend({ questions: [], material: MATERIAL });
+    const { container } = renderPage();
+    await waitFor(() => screen.getByRole("button", { name: "질문하기" }));
+
+    api.mockImplementation((method, path) =>
+      method === "POST" && path === "/classes/7/questions"
+        ? Promise.resolve({ ...UNANSWERED, id: 9, week: 3,
+                            answer: "자료에 없습니다.", evidence: null })
+        : Promise.resolve(null));
+
+    fireEvent.change(screen.getByPlaceholderText(/궁금했던 것/),
+      { target: { value: "퀵 정렬은요?" } });
+    fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
+
+    // 답변은 패널과 목록 양쪽에 나오므로 패널로 좁혀 확인한다
+    await waitFor(() =>
+      expect(within(container.querySelector(".answer-panel")).getByText(/자료에 없습니다/))
+        .toBeInTheDocument());
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
+  });
+
+  it("주차를 바꾸면 그 주차 자료를 불러온다", async () => {
+    mockBackend({ material: MATERIAL });
+    renderPage();
+    await waitFor(() => screen.getByText("우선순위 큐 ADT"));
+
+    fireEvent.change(screen.getByLabelText(/주차/), { target: { value: "9" } });
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("GET", "/classes/7/materials/9"));
+  });
+
+  it("PDF를 고르면 업로드하고 뷰어가 뜬다", async () => {
+    mockBackend();
+    renderPage();
+    await waitFor(() => screen.getByText(/강의자료를 올리면/));
+
+    const uploaded = [];
+    api.mockImplementation((method, path, body) => {
+      if (method === "POST" && path === "/classes/7/materials") {
+        uploaded.push(body);
+        return Promise.resolve({ week: 3, filename: "3주차.pdf", page_count: 3 });
+      }
+      if (path === "/classes/7/materials/3") return Promise.resolve(MATERIAL);
+      return Promise.resolve(null);
+    });
+
+    const file = new File(["%PDF-1.4"], "3주차.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText(/강의자료 PDF/), { target: { files: [file] } });
+
+    await waitFor(() => expect(uploaded).toHaveLength(1));
+    expect(uploaded[0].get("week")).toBe("3");
+    await waitFor(() =>
+      expect(screen.getByText("우선순위 큐 ADT")).toBeInTheDocument());
   });
 });

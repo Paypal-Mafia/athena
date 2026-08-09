@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
-import QuestionList from "./QuestionList";
+import MaterialViewer from "./MaterialViewer";
 import PastQuestions from "./PastQuestions";
+import QuestionList from "./QuestionList";
 
 const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
 
+/** 자료·질문·답변이 한 화면에 있는 작업 공간.
+ *
+ * 왼쪽은 이 주차 강의자료, 오른쪽은 선배 질문·답변·질문 입력이다. 답변이
+ * 도착하면 왼쪽이 근거 페이지로 옮겨 가고 그 구간이 강조된다 — 화면을
+ * 옮기지 않고 보던 맥락에서 묻고 답을 확인한다.
+ */
 export default function ClassQnaPage() {
   const { id } = useParams();
   const location = useLocation();
@@ -17,7 +24,12 @@ export default function ClassQnaPage() {
   const [week, setWeek] = useState(1);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const [showPast, setShowPast] = useState(false);
+
+  const [material, setMaterial] = useState(null);
+  const [viewerPage, setViewerPage] = useState(1);
+  const [spans, setSpans] = useState([]);
+  const [latest, setLatest] = useState(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!location.state?.offering) {
@@ -36,11 +48,51 @@ export default function ClassQnaPage() {
       });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 주차가 바뀌면 그 주차 자료로 갈아끼운다. 근거 강조는 지난 답변의 것이므로 지운다.
+  useEffect(() => {
+    let ignore = false;
+    setSpans([]);
+    setViewerPage(1);
+    api("GET", `/classes/${id}/materials/${week}`)
+      .then((m) => { if (!ignore) setMaterial(m); })
+      .catch(() => { if (!ignore) setMaterial(null); });
+    return () => { ignore = true; };
+  }, [id, week]);
+
   const loadMore = async () => {
     const nextPage = new URL(page.next, "http://x").searchParams.get("page");
     const p = await api("GET", `/classes/${id}/questions?page=${nextPage}`);
     setPage(p);
     setQuestions((prev) => [...prev, ...p.results]);
+  };
+
+  const upload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError("");
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("week", String(week));
+      form.append("file", file);
+      await api("POST", `/classes/${id}/materials`, form);
+      setMaterial(await api("GET", `/classes/${id}/materials/${week}`));
+      setViewerPage(1);
+      setSpans([]);
+    } catch (err) {
+      setError(err instanceof ApiError ? flattenErrors(err.data) : "자료를 올리지 못했어요.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  /** 답변의 근거를 왼쪽 자료 위로 옮긴다. 근거가 없으면 보던 페이지를 그대로 둔다. */
+  const showEvidence = (question) => {
+    setLatest(question);
+    if (question.evidence?.page) {
+      setViewerPage(question.evidence.page);
+      setSpans(question.evidence.spans ?? []);
+    }
   };
 
   const submit = async (event) => {
@@ -51,6 +103,7 @@ export default function ClassQnaPage() {
       const created = await api("POST", `/classes/${id}/questions`, { content, week });
       setQuestions((prev) => [created, ...prev]);
       setContent("");
+      showEvidence(created);
     } catch (err) {
       setError(err instanceof ApiError ? flattenErrors(err.data) : "서버에 연결할 수 없어요.");
     } finally {
@@ -70,35 +123,71 @@ export default function ClassQnaPage() {
           </p>
         )}
 
-        <div className="card" style={{ padding: 16 }}>
-          <form onSubmit={submit}>
-            <textarea placeholder="수업 중 궁금했던 것을 물어보세요" value={content}
-                      maxLength={2000} onChange={(e) => setContent(e.target.value)} required />
-            <div className="row between" style={{ marginTop: 10 }}>
-              <label style={{ margin: 0 }}>
-                주차{" "}
-                <select value={week} onChange={(e) => setWeek(Number(e.target.value))}>
-                  {WEEKS.map((w) => <option key={w} value={w}>{w}주차</option>)}
-                </select>
-              </label>
-              <button type="submit" className="btn btn-primary" disabled={sending}>
-                {sending ? "답변 기다리는 중…" : "질문하기"}
-              </button>
+        <div className="workspace">
+          <section className="card workspace-material">
+            <span className="overline">{week}주차 강의자료</span>
+            {material ? (
+              <MaterialViewer material={material} page={viewerPage}
+                              onPageChange={setViewerPage} spans={spans} />
+            ) : (
+              <div className="upload">
+                <p>{week}주차 강의자료를 올리면 그 내용을 근거로 답해요.</p>
+                <label className="btn btn-sm" htmlFor="material-file">
+                  {uploading ? "읽는 중…" : "강의자료 PDF 고르기"}
+                </label>
+                <input id="material-file" type="file" accept="application/pdf"
+                       onChange={upload} disabled={uploading} />
+                <p className="caption">🔒 올린 자료는 본인만 봅니다. 공유되는 것은 질문과 답변뿐입니다.</p>
+              </div>
+            )}
+          </section>
+
+          <section className="workspace-side">
+            <div className="card past-mini">
+              <span className="overline">선배들이 이 주차에 많이 한 질문</span>
+              <PastQuestions classId={id} week={week} />
             </div>
+
+            <div className="card answer-panel">
+              <span className="overline">답변</span>
+              {latest ? (
+                <>
+                  <p className="q">{latest.content}</p>
+                  {latest.answer
+                    ? <div className="answer">{latest.answer}</div>
+                    : <p className="muted">답변을 만들지 못했어요.</p>}
+                  {latest.evidence?.page && (
+                    <p className="caption">근거: 왼쪽 자료 {latest.evidence.page}쪽</p>
+                  )}
+                </>
+              ) : (
+                <p className="muted">자료를 보다 막히는 곳을 아래에 물어보세요.</p>
+              )}
+            </div>
+
+            <form className="card" onSubmit={submit}>
+              <textarea placeholder="수업 중 궁금했던 것을 물어보세요" value={content}
+                        maxLength={2000} onChange={(e) => setContent(e.target.value)} required />
+              <div className="row between" style={{ marginTop: 10 }}>
+                <label style={{ margin: 0 }}>
+                  주차{" "}
+                  <select value={week} onChange={(e) => setWeek(Number(e.target.value))}>
+                    {WEEKS.map((w) => <option key={w} value={w}>{w}주차</option>)}
+                  </select>
+                </label>
+                <button type="submit" className="btn btn-primary" disabled={sending}>
+                  {sending ? "답변 기다리는 중…" : "질문하기"}
+                </button>
+              </div>
+            </form>
             {error && <p className="error">{error}</p>}
-          </form>
+          </section>
         </div>
 
-        <p style={{ marginTop: 16 }}>
-          <button type="button" className="link" onClick={() => setShowPast((v) => !v)}>
-            {showPast ? "지난 학기 질문 닫기" : "지난 학기 질문 보기"}
-          </button>
-        </p>
-        {showPast && <PastQuestions classId={id} />}
-
-        {page && page.count === 0
+        <span className="overline">이 수업의 질문</span>
+        {page && page.count === 0 && questions.length === 0
           ? <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
-          : <div className="card"><QuestionList questions={questions} /></div>}
+          : <div className="card"><QuestionList questions={questions} onSelect={showEvidence} /></div>}
         {page?.next && (
           <p><button type="button" className="btn btn-sm" onClick={loadMore}>더 보기</button></p>
         )}
