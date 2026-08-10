@@ -156,6 +156,11 @@ class TimetableScanView(APIView):
                 "auto": proposal["auto"],
                 "enrolled": enrolled,
                 "matched_by": proposal["matched_by"],
+                # 화면이 "무엇으로 확인했는지"를 사람에게 그대로 보여준다. 여기서
+                # 참/거짓으로 접으면 "시간표가 어긋났다"와 "시간표가 없는 강좌라
+                # 확인할 방법이 없었다"가 같은 말이 되고, 확인 페이지가 사람에게
+                # 물어볼 근거를 잃는다.
+                "schedule_checked": proposal["schedule_checked"],
                 "candidates": ClassOfferingSerializer(proposal["candidates"], many=True).data,
             })
 

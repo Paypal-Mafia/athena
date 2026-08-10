@@ -35,6 +35,10 @@ export default function EnrollPage() {
       <main>
         <p className="muted"><Link to="/">← 내 수업</Link></p>
         <h1>수업 등록</h1>
+        <p className="caption" style={{ marginTop: -4 }}>
+          한 과목씩 찾기 번거로우면{" "}
+          <Link to="/enroll/timetable">시간표 사진으로 한 번에</Link> 등록할 수 있어요.
+        </p>
 
         <form onSubmit={search} className="search">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9C9C9C"

@@ -175,12 +175,59 @@ def test_이름만으로_하나가_남아도_자동이_아니다():
     assert len(result["candidates"]) == 1
 
 
-def test_시간표를_확인할_수_없으면_자동이_아니다():
-    (course,) = parse_courses(payload())
+def test_카탈로그에_시간이_없는_강좌는_후보가_하나면_자동이다():
+    """K-MOOC 같은 온라인 과목은 카탈로그 시간표가 빈 문자열이다(2,531행 중 128행).
 
-    result = propose(course, [offering("알고리즘및실습", professor="신동규", schedule="")])
+    확인할 방법이 없는 것과 확인해 봤더니 틀린 것은 다르다. 전자를 실패로 세면
+    그 128행은 영원히 자동 등록될 수 없다.
+    """
+    (course,) = parse_courses(payload(name="K-MOOC:생성형인공지능입문",
+                                      professor="", room="", slots=[]))
+
+    result = propose(course, [offering("K-MOOC:생성형인공지능입문", schedule="")])
+
+    assert result["auto"] is True
+    assert result["schedule_checked"] is None  # 확인한 게 아니라 확인할 수 없었던 것
+
+
+def test_시간이_없는_강좌라도_후보가_여럿이면_자동이_아니다():
+    """위 예외가 33.3% 함정을 다시 열지 않는 이유 — 후보 1개 조건이 앞에 있다.
+
+    실제 카탈로그의 `인공지능과빅데이터`(16행)·`졸업작품`(5행)이 이 경우다. 시간표가
+    없는 128행 중 이름이 유일한 것은 64행뿐이고, 나머지는 여기서 걸린다.
+    """
+    (course,) = parse_courses(payload(name="인공지능과빅데이터",
+                                      professor="", room="", slots=[]))
+    pool = [offering("인공지능과빅데이터", schedule="", section="001"),
+            offering("인공지능과빅데이터", schedule="", section="002")]
+
+    result = propose(course, pool)
 
     assert result["auto"] is False
+    assert len(result["candidates"]) == 2
+
+
+def test_시간이_있는_강좌인데_캡처에_시간이_없으면_자동이_아니다():
+    """예외는 '카탈로그에 시간이 없을 때'지 '우리가 못 읽었을 때'가 아니다.
+
+    강좌에 시간이 있는데 캡처에서 못 읽었다면 그건 읽기 실패다. 그걸 예외로 봐주면
+    모델이 시간을 흘릴 때마다 검증 없이 붙게 된다.
+    """
+    (course,) = parse_courses(payload(professor="", room="", slots=[]))
+
+    result = propose(course, [offering("알고리즘및실습", schedule="화 13:00~15:00")])
+
+    assert result["auto"] is False
+
+
+def test_시간표가_어긋나면_시간이_없는_강좌_예외와_섞이지_않는다():
+    (course,) = parse_courses(payload())
+
+    result = propose(course, [offering("알고리즘및실습", professor="신동규",
+                                       schedule="수 09:00~11:00")])
+
+    assert result["auto"] is False
+    assert result["schedule_checked"] is False  # 확인 불가(None)가 아니라 어긋남
 
 
 def test_후보가_없으면_자동도_후보도_없다():

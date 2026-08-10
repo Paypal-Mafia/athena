@@ -4,6 +4,7 @@ import ClassQnaPage from "./pages/ClassQnaPage";
 import EnrollPage from "./pages/EnrollPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
+import TimetableScanPage from "./pages/TimetableScanPage";
 
 function RequireAuth({ children }) {
   const { me } = useAuth();
@@ -19,6 +20,8 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<RequireAuth><HomePage /></RequireAuth>} />
         <Route path="/enroll" element={<RequireAuth><EnrollPage /></RequireAuth>} />
+        <Route path="/enroll/timetable"
+               element={<RequireAuth><TimetableScanPage /></RequireAuth>} />
         <Route path="/class/:id" element={<RequireAuth><ClassQnaPage /></RequireAuth>} />
       </Routes>
     </AuthProvider>

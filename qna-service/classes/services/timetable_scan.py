@@ -168,24 +168,38 @@ def rank_candidates(scanned, offerings):
 def propose(scanned, offerings):
     """한 과목에 대한 제안. 화면과 API가 그대로 쓰는 모양.
 
-    `auto`가 True인 것만 자동 등록 대상이다. 조건은 둘 다 만족할 때뿐이다.
+    `auto`가 True인 것만 자동 등록 대상이다. 후보가 정확히 하나로 좁혀진 뒤,
+    둘 중 하나여야 한다.
 
-    - 후보가 정확히 하나로 좁혀졌다
-    - 시간표 왕복 확인을 **통과했다** (확인 불가는 통과가 아니다)
+    - 시간표 왕복 확인을 **통과했다** (어긋남도, 확인 불가도 아니다), 또는
+    - **카탈로그에 시간이 아예 없는 강좌다.** K-MOOC 같은 온라인 과목은 시간표가
+      빈 문자열이라(2,531행 중 128행) 왕복 확인이 원천적으로 불가능하다. 이걸
+      '확인 실패'로 세면 그 128행은 영원히 자동 등록될 수 없다 — 확인할 방법이
+      없는 것과 확인해 봤더니 틀린 것은 다르다.
 
-    이름만으로 하나가 남은 경우는 자동이 아니다. 동명 강좌가 우연히 하나뿐일 수도
-    있지만, 그 판단을 시간표 확인 없이 내리면 33.3%의 함정으로 되돌아간다.
+    두 번째 조항이 33.3% 함정을 다시 열지 않는 이유는 **후보 1개라는 조건이 앞에
+    있기 때문**이다. 시간표 없는 128행 중 이름이 카탈로그 전체에서 유일한 것은
+    64행뿐이고, 나머지 64행(`인공지능과빅데이터` 16행, `졸업작품` 5행 …)은 애초에
+    후보가 여럿이라 여기까지 오지 못한다. 위험 구간이 스스로 닫힌다.
+
+    'K-MOOC'이라는 이름으로 예외를 두지 않은 이유도 같다 — `K-MOOC:웨어러블컴퓨터디자인`은
+    3행이라 이름으로 예외를 박으면 그대로 뚫린다. 기준은 이름이 아니라 **시간의 부재**다.
+
+    이름만으로 하나가 남았다고 자동이 되지는 않는다(시간표가 있는 강좌라면). 동명 강좌가
+    우연히 하나뿐일 수도 있지만, 그 판단을 시간표 확인 없이 내리면 33.3%로 되돌아간다.
     """
     ranked = rank_candidates(scanned, offerings)
-    verified = (
-        len(ranked) == 1
-        and schedule_agrees(scanned, ranked[0][0]) is True
-    )
+    only = ranked[0][0] if len(ranked) == 1 else None
+    checked = schedule_agrees(scanned, only) if only is not None else None
+    unverifiable = only is not None and not parse_schedule(only.schedule)
     return {
         "scanned": scanned,
         "candidates": [offering for offering, _ in ranked],
         "matched_by": ranked[0][1] if ranked else [],
-        "auto": bool(verified),
+        # 화면이 "무엇으로 확인했는가"를 사람에게 보여줄 수 있도록 3상태를 그대로 내보낸다.
+        # True 시간표로 확인 / False 어긋남 / None 확인할 방법이 없었음.
+        "schedule_checked": checked,
+        "auto": bool(checked is True or (checked is None and unverifiable)),
     }
 
 
