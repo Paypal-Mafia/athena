@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
 import ConversationPanel from "./ConversationPanel";
 import MaterialViewer from "./MaterialViewer";
+import { weekFromFilename } from "./materialWeek";
 import PastQuestions from "./PastQuestions";
 import QuestionList from "./QuestionList";
 
@@ -31,6 +32,9 @@ export default function ClassQnaPage() {
   const [spans, setSpans] = useState([]);
   const [conversation, setConversation] = useState(null);
   const [uploading, setUploading] = useState(false);
+  // 파일명에서 주차를 읽어 올렸을 때, 무엇을 근거로 그랬는지 화면에 남긴다.
+  const [weekNotice, setWeekNotice] = useState("");
+  const materialRef = useRef(null);
 
   useEffect(() => {
     if (!location.state?.offering) {
@@ -76,19 +80,31 @@ export default function ClassQnaPage() {
     const file = event.target.files?.[0];
     if (!file) return;
     setError("");
+    setWeekNotice("");
     setUploading(true);
+
+    // 파일명에 주차 표식이 있으면 그걸 따른다 — "강의05-…"를 골라놓고 주차를
+    // 안 바꿔 1주차에 들어가는 일이 실제로 있었다. 표식이 없으면 고른 주차를 쓴다.
+    const guessed = weekFromFilename(file.name);
+    const target = guessed ?? week;
+
     try {
       const form = new FormData();
-      form.append("week", String(week));
+      form.append("week", String(target));
       form.append("file", file);
       await api("POST", `/classes/${id}/materials`, form);
-      setMaterial(await api("GET", `/classes/${id}/materials/${week}`));
+      if (target !== week) setWeek(target);   // 주차 변경이 자료·대화를 다시 불러온다
+      setMaterial(await api("GET", `/classes/${id}/materials/${target}`));
       setViewerPage(1);
       setSpans([]);
+      if (guessed) {
+        setWeekNotice(`파일명에서 ${guessed}주차로 읽었어요. 아니면 주차를 바꿔 다시 올려주세요.`);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? flattenErrors(err.data) : "자료를 올리지 못했어요.");
     } finally {
       setUploading(false);
+      event.target.value = "";   // 같은 파일을 다시 고를 수 있게 비운다
     }
   };
 
@@ -105,6 +121,9 @@ export default function ClassQnaPage() {
     } else {
       setSpans([]);
     }
+    // 아래쪽 질문 목록에서 눌렀을 때 자료가 화면 밖이면, 근거로 옮겨놓고도
+    // 아무 일도 안 일어난 것처럼 보인다. 자료를 시야로 끌어온다.
+    materialRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const submit = async (event) => {
@@ -141,8 +160,9 @@ export default function ClassQnaPage() {
         )}
 
         <div className="workspace">
-          <section className="card workspace-material">
+          <section className="card workspace-material" ref={materialRef}>
             <span className="overline">{week}주차 강의자료</span>
+            {weekNotice && <p className="caption notice">{weekNotice}</p>}
             {material ? (
               <MaterialViewer material={material} page={viewerPage}
                               onPageChange={setViewerPage} spans={spans} />

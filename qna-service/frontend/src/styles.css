@@ -230,11 +230,13 @@ select { width: auto; padding: 8px 12px; }
 /* ── 작업 공간 ─────────────────────────────────────────────
    왼쪽 자료 / 오른쪽 선배 질문·답변·질문 입력. 화면을 옮기지 않고
    보던 맥락에서 묻고 근거를 확인하게 하는 것이 이 배치의 목적이다. */
-main:has(.workspace) { max-width: 1080px; }
+/* 작업 공간은 화면을 넓게 쓴다 — 자료 뷰어가 커질수록 PDF를 읽기 쉽다.
+   1080px 상한이던 시절엔 넓은 모니터에서 양옆이 통째로 비었다. */
+main:has(.workspace) { max-width: min(1680px, 96vw); }
 
 .workspace {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr);
   gap: 16px;
   align-items: start;
   margin-top: 16px;
@@ -270,7 +272,7 @@ main:has(.workspace) { max-width: 1080px; }
   font-size: 14px;
   line-height: 1.9;
   min-height: 320px;
-  max-height: 56vh;
+  max-height: calc(100vh - 300px);
   overflow-y: auto;
   padding: 16px;
   background: var(--bg);
@@ -320,12 +322,18 @@ main:has(.workspace) { max-width: 1080px; }
 .turn .caption { display: block; margin-top: 6px; }
 
 /* 수업이 끝난 뒤에만 나온다 */
+/* 요약은 줄어들지 않는다. flex: 0 1 auto였을 때 길어지면 눌려 잘렸다 —
+   대화 목록이 이미 flex:1로 남는 자리를 다 먹기 때문이다. 대신 자리를
+   절반까지만 차지하고, 넘치면 요약 안에서 스크롤한다. */
 .summary {
   border-top: 1px solid var(--line);
   padding-top: 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
 }
 .summary p { margin: 0; font-size: 14px; }
 
@@ -357,4 +365,14 @@ main:has(.workspace) { max-width: 1080px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+/* 파일명에서 주차를 읽었을 때의 안내. 오류가 아니므로 붉게 쓰지 않는다. */
+.caption.notice {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--evidence-bg);
+  color: var(--evidence-ink);
 }
