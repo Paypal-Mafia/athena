@@ -20,24 +20,53 @@ export const MIN_FRAGMENT = 8;
 // 모델이 항목을 병합했을 때 되쪼개는 기준 — 개행, 쉼표, 가운뎃점, 슬래시, 넓은 공백.
 const FRAGMENT_SPLIT = /[\n,·/]|\s{2,}/;
 
-function isWhitespace(ch) {
-  return /\s/.test(ch);
+// 글머리 기호는 공백처럼 없는 셈 친다. 모델은 화면에 보이는 대로 불릿을 건너뛰고
+// 이어 읽는데, 추출된 텍스트에는 남아 있어 매칭을 깬다.
+// (서버 material.py의 _BULLETS와 값을 맞춘다.)
+const BULLETS = "◼◆•▪‣▶※□○◦";
+
+// PowerPoint가 수식 기호를 Symbol 폰트로 넣으면 PDF에는 사설영역(U+F0xx)
+// 코드포인트로 남는다. 서버는 pages를 만들 때 이걸 ← ≥ 같은 기호로 되돌리지만,
+// pdf.js 텍스트 레이어는 원본 코드포인트를 그대로 준다. 인용문(기호)과
+// 아이템(사설영역)이 어긋나므로 여기서도 같은 표로 맞춘다.
+// (서버 qna/services/material.py의 SYMBOL_PUA와 짝 — 고칠 때 함께 고친다.)
+const SYMBOL_PUA = {
+  0x2d: "−", 0x2f: "/", 0x31: "1", 0x32: "2", 0x3c: "<", 0x3d: "=", 0x3e: ">",
+  0x40: "≅", 0x44: "Δ", 0x47: "Γ", 0x4c: "Λ", 0x51: "Θ", 0x53: "Σ", 0x57: "Ω",
+  0x61: "α", 0x62: "β", 0x64: "δ", 0x65: "ε", 0x6c: "λ", 0x6d: "μ",
+  0x70: "π", 0x72: "ρ", 0x73: "σ", 0x74: "τ", 0x77: "◦",
+  0xa3: "≤", 0xa5: "∞", 0xab: "↔", 0xac: "←", 0xad: "↑", 0xae: "→", 0xaf: "↓",
+  0xb0: "°", 0xb1: "±", 0xb3: "≥", 0xb4: "×", 0xb7: "·", 0xb8: "÷", 0xb9: "≠",
+  0xba: "≡", 0xbb: "≈", 0xbc: "…",
+  0xc5: "⊕", 0xc6: "∅", 0xc7: "∩", 0xc8: "∪", 0xcc: "⊂", 0xcd: "⊆",
+  0xce: "∈", 0xcf: "∉", 0xd6: "√", 0xd7: "·", 0xd8: "¬", 0xd9: "∧", 0xda: "∨",
+  0xdb: "⇔", 0xdc: "⇐", 0xde: "⇒", 0xe5: "∑", 0xeb: "⌊", 0xf2: "∫", 0xfb: "⌋",
+};
+
+/** 한 글자를 비교용으로 고친다. 없는 셈 칠 글자는 빈 문자열. */
+function normalize(ch) {
+  const code = ch.charCodeAt(0);
+  // 사설영역: 표에 있으면 기호로, 없으면 서버와 같이 지운다.
+  if (code >= 0xf000 && code <= 0xf0ff) return SYMBOL_PUA[code - 0xf000] ?? "";
+  if (/\s/.test(ch) || BULLETS.includes(ch)) return "";
+  return ch;
 }
 
-// 전체 아이템을 이어붙인 "공백 없는" 문자열과, 그 문자열의 각 글자가 원래
-// 어느 아이템의 몇 번째 글자였는지 되짚을 수 있는 색인을 만든다.
+// 전체 아이템을 이어붙인 "비교용" 문자열과, 그 문자열의 각 글자가 원래 어느
+// 아이템의 몇 번째 글자였는지 되짚을 수 있는 색인을 만든다.
 function buildKeptIndex(items) {
   const kept = [];
   items.forEach((str, itemIndex) => {
     for (let charIndex = 0; charIndex < str.length; charIndex++) {
-      if (!isWhitespace(str[charIndex])) kept.push({ itemIndex, charIndex });
+      const ch = normalize(str[charIndex]);
+      if (ch) kept.push({ itemIndex, charIndex, ch });
     }
   });
   return kept;
 }
 
 function findIgnoringWhitespace(kept, strippedFull, needle) {
-  const target = needle.replace(/\s+/g, "");
+  const target = Array.from(needle).map(normalize).join("");
   if (target.length < MIN_FRAGMENT) return null;
   const at = strippedFull.indexOf(target);
   if (at < 0) return null;
@@ -69,7 +98,7 @@ export function locateEvidenceInItems(items, quote) {
 
   const kept = buildKeptIndex(items);
   if (kept.length === 0) return [];
-  const strippedFull = kept.map(({ itemIndex, charIndex }) => items[itemIndex][charIndex]).join("");
+  const strippedFull = kept.map(({ ch }) => ch).join("");
 
   const whole = findIgnoringWhitespace(kept, strippedFull, quote);
   if (whole) return rangeToItemSpans(whole, items);

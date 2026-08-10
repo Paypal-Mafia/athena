@@ -30,6 +30,48 @@ describe("locateEvidenceInItems", () => {
     ]);
   });
 
+  // pdf.js 텍스트 레이어는 Symbol 폰트 글자를 사설영역(U+F0xx) 코드포인트 그대로
+  // 준다. 서버는 그걸 ← ≥ 같은 기호로 되돌려 pages에 담으므로, 인용문에는 기호가
+  // 들어 있고 아이템에는 사설영역 문자가 들어 있다. 양쪽을 같은 표로 맞춰야
+  // 하이라이트가 걸린다. (서버 qna/services/material.py의 SYMBOL_PUA와 짝)
+  it("사설영역으로 남은 Symbol 폰트 글자를 기호로 보고 찾는다", () => {
+    const items = ["key(v) ", "\uf0b3", " key(parent(v))"];
+
+    const found = locateEvidenceInItems(items, "key(v) ≥ key(parent(v))");
+
+    expect(found).toEqual([
+      { itemIndex: 0, start: 0, end: 7 },
+      { itemIndex: 1, start: 0, end: 1 },
+      { itemIndex: 2, start: 0, end: 15 },
+    ]);
+  });
+
+  it("의사코드의 배정 화살표도 찾는다", () => {
+    const items = ["1. k \uf0ac key(root())"];
+
+    expect(locateEvidenceInItems(items, "1. k ← key(root())")).toEqual([
+      { itemIndex: 0, start: 0, end: 18 },
+    ]);
+  });
+
+  it("표에 없는 사설영역 문자는 없는 셈 친다", () => {
+    // 서버가 지우는 글자다. 여기서 남기면 서버 인용문과 길이가 어긋난다.
+    const items = ["상향식 힙생성은\uf0d3 O(n) 시간에 수행"];
+
+    expect(locateEvidenceInItems(items, "상향식 힙생성은 O(n) 시간에 수행")).toEqual([
+      { itemIndex: 0, start: 0, end: items[0].length },
+    ]);
+  });
+
+  it("글머리 기호는 공백처럼 건너뛴다", () => {
+    // 서버와 같은 판단. 모델은 화면에 보이는 대로 불릿을 건너뛰고 이어 읽는다.
+    const items = ["정렬된 경우 ◼ insertion-sort가 빠르다"];
+
+    expect(locateEvidenceInItems(items, "정렬된 경우 insertion-sort가 빠르다")).toEqual([
+      { itemIndex: 0, start: 0, end: items[0].length },
+    ]);
+  });
+
   it("자료에 없는 인용문은 빈 배열을 돌려준다", () => {
     const items = ["관계없는 내용입니다"];
 

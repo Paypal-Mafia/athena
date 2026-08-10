@@ -178,7 +178,12 @@ class ClassMaterial(models.Model):
         "주차", validators=[MinValueValidator(MIN_WEEK), MaxValueValidator(MAX_WEEK)]
     )
     filename = models.CharField("파일명", max_length=255)
+    # 읽기 순서대로 이어 붙인 텍스트. 근거 하이라이트와 화면이 이걸 기준으로 쓴다.
     pages = models.JSONField("페이지별 텍스트", default=dict)
+    # 열 배치를 살린 텍스트. 모델에게 보내는 프롬프트만 쓴다. 표를 표로 남기려면
+    # 필요하지만, 다단 슬라이드에서 문장이 끊겨 하이라이트 기준으로는 못 쓴다.
+    # 옛 행에는 없으므로 비어 있으면 pages로 물러난다.
+    layout_pages = models.JSONField("페이지별 텍스트(열 배치)", default=dict, blank=True)
     # 기존 행 중 원본 없이 텍스트만 있는 행이 있어 null 허용 — 마이그레이션 이후에도
     # 유효해야 한다.
     original_pdf = models.BinaryField("PDF 원본", null=True, blank=True, editable=False)
@@ -205,8 +210,14 @@ class ClassMaterial(models.Model):
         return self.pages.get(str(number), "")
 
     def page_map(self):
-        """{정수 페이지 번호: 텍스트}. 프롬프트 구성과 근거 검증이 정수 키를 쓴다."""
+        """{정수 페이지 번호: 텍스트}. 근거 검증과 화면이 쓰는 기준 텍스트."""
         return {int(number): text for number, text in self.pages.items()}
+
+    def layout_map(self):
+        """프롬프트에 실을 텍스트. 열 배치 판이 없는 옛 행은 기준 텍스트로 물러난다."""
+        if not self.layout_pages:
+            return self.page_map()
+        return {int(number): text for number, text in self.layout_pages.items()}
 
     @classmethod
     def material_for(cls, user, class_offering, week):

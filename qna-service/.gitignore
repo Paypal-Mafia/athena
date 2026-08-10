@@ -4,3 +4,8 @@ __pycache__/
 *.py[cod]
 staticfiles/
 .pytest_cache/
+
+# 평가 결과에는 모델이 고른 근거 인용문이 들어 있다 — 강의자료 원문 조각이다.
+# 문항 세트(qna/eval/)에 본문을 안 넣은 것과 같은 선을 지킨다. 지표 요약만
+# eval-results/SUMMARY.md로 따로 남긴다.
+eval-results/*.json
