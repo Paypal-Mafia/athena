@@ -12,8 +12,14 @@ const COMPACT_LIMIT = 5;
  * week를 받으면 "주차 고정 모드"가 된다 — 학기를 스스로 가장 최근 것으로 고르고
  * 주차 선택기를 감춘다. 작업 공간에서는 자료를 보다 막힌 순간 선배 질문이 이미
  * 떠 있어야 의미가 있어서, 손으로 고르게 하지 않는다.
+ *
+ * collapsible을 주면 접힌 채로 시작한다. 작업 공간 오른쪽 열은 화면 높이에
+ * 묶여 있어서, 여기가 5건 펼쳐져 있으면 그만큼을 대화가 잃는다 — 정작 학생이
+ * 오래 머무는 곳은 대화 쪽이다. 몇 건 있는지는 접힌 채로도 보여준다. 펼칠
+ * 이유를 모르면 아무도 펼치지 않는다.
  */
-export default function PastQuestions({ classId, week: lockedWeek, onSelect }) {
+export default function PastQuestions({ classId, week: lockedWeek, onSelect,
+                                        collapsible = false }) {
   const locked = lockedWeek !== undefined;
   const [offerings, setOfferings] = useState(null); // null = 불러오는 중
   const [selectedId, setSelectedId] = useState("");
@@ -48,12 +54,15 @@ export default function PastQuestions({ classId, week: lockedWeek, onSelect }) {
   }, [selectedId, askedWeek]);
 
   if (offerings === null) return null;
+  // 접는 모드에서 보여줄 게 없으면 아무것도 그리지 않는다. 영영 빈 토글은
+  // 40px을 먹고 아무것도 주지 않는다 — 그 자리는 대화가 쓴다.
+  if (collapsible && (offerings.length === 0 || page?.count === 0)) return null;
   if (error && offerings.length === 0)
     return <p className="error">{error}</p>;
   if (offerings.length === 0)
     return <p className="muted">이전 학기 기록이 없어요.</p>;
 
-  return (
+  const inner = (
     <section style={{ marginTop: 4 }}>
       {!locked && <span className="overline">지난 학기 · 읽기 전용</span>}
       <div className="row" style={{ marginTop: 10 }}>
@@ -96,5 +105,17 @@ export default function PastQuestions({ classId, week: lockedWeek, onSelect }) {
             )}
           </div>)}
     </section>
+  );
+
+  if (!collapsible) return inner;
+
+  return (
+    <details className="card past-toggle">
+      <summary>
+        <span className="overline">선배들이 이 주차에 많이 한 질문</span>
+        {page && <span className="chip">{page.count}건</span>}
+      </summary>
+      <div className="past-toggle-body">{inner}</div>
+    </details>
   );
 }

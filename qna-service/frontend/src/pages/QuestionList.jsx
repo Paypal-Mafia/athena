@@ -3,6 +3,8 @@
  * onSelect를 받으면 각 항목이 눌리는 요소가 된다 — 지난 문답을 골라 그 근거를
  * 자료 위에 다시 띄우기 위한 통로다. 안 받으면 읽기 전용 목록으로 남는다.
  */
+import AnswerSources from "./AnswerSources";
+
 export default function QuestionList({ questions, onSelect, compact = false }) {
   return (
     <ul className={compact ? "list list-compact" : "list"}>
@@ -41,6 +43,11 @@ export default function QuestionList({ questions, onSelect, compact = false }) {
                   {body}
                 </button>
               : body}
+            {/* 출처 링크는 버튼 밖에 둔다 — 안에 넣으면 클릭이 둘 다 걸린다.
+                좁은 칸(compact)은 질문만 그리는 곳이라 출처도 넣지 않는다. */}
+            {!compact && (
+              <AnswerSources source={question.source} sources={question.sources} />
+            )}
           </li>
         );
       })}

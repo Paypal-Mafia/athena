@@ -180,9 +180,9 @@ export default function ClassQnaPage() {
           </section>
 
           <section className="workspace-side">
-            <div className="card past-mini">
-              <span className="overline">선배들이 이 주차에 많이 한 질문</span>
-              <PastQuestions classId={id} week={week} onSelect={showEvidence} />
+            {/* 접힌 채로 시작한다 — 이 자리를 대화가 쓴다. 제목·건수는 토글이 그린다. */}
+            <div className="past-mini">
+              <PastQuestions classId={id} week={week} collapsible onSelect={showEvidence} />
             </div>
 
             <div className="card">

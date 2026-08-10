@@ -262,6 +262,37 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
 .workspace-side > .card:has(.conversation) { flex: 1; min-height: 0; display: flex; }
 .past-mini .card { border: none; margin-top: 8px; }
 .past-mini .caption { display: block; padding: 6px 0 0; }
+/* 접힌 선배 질문 — 기본은 한 줄. 남는 자리는 전부 대화가 쓴다. */
+.past-mini:empty { display: none; }
+.past-toggle > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.past-toggle > summary::-webkit-details-marker { display: none; }
+.past-toggle > summary::after {
+  content: "▾";
+  color: var(--muted);
+  font-size: 11px;
+  transition: transform 150ms;
+}
+.past-toggle[open] > summary::after { transform: rotate(180deg); }
+.past-toggle > summary:hover { background: var(--bg); }
+.past-toggle > summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+/* 펼쳐도 대화를 밀어내지 않는다 — 넘치면 토글 안에서 스크롤한다. */
+.past-toggle-body {
+  padding: 0 16px 12px;
+  max-height: 34vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
 .list-compact .qa-item { padding: 7px 0; }
 .list-compact .q { font-size: 14px; font-weight: 400; }
 
@@ -321,6 +352,37 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
 .turn .answer { margin-top: 8px; }
 .turn .caption { display: block; margin-top: 6px; }
 
+/* 근거 우선 모드 — 답 대신 자료의 그 문장을 먼저 보여준다.
+   힌트는 자료 원문이므로 답변과 달라 보여야 한다. 학생이 "이건 자료에 적힌
+   문장"임을 눈으로 구분해야 근거를 찾아 읽는다. */
+.evidence-first {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.turn .hint {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line);
+  background: rgba(99, 102, 241, 0.05);
+  font-size: 14px;
+}
+.reveal {
+  margin-top: 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.reveal:hover { color: var(--primary-hover); }
+
 /* 수업이 끝난 뒤에만 나온다 */
 /* 요약은 줄어들지 않는다. flex: 0 1 auto였을 때 길어지면 눌려 잘렸다 —
    대화 목록이 이미 flex:1로 남는 자리를 다 먹기 때문이다. 대신 자리를
@@ -366,6 +428,23 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ── 인터넷 검색으로 답한 답변 ─────────────────────────────
+   자료 근거(호박색 하이라이트)와 확실히 달라 보여야 한다. 시험은 교수 자료를
+   기준으로 나오는데, 둘이 같은 모양이면 학생이 자료에 없는 정의를 자료에 있는
+   것으로 알고 외운다. 인디고는 인터랙티브 전용이라 쓸 수 없어 청록으로 둔다. */
+.web-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 8px;
+}
+.chip-web { background: #D6EEF5; color: #0B5E75; }
+.source-list { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.source-list li { font-size: 12px; }
+.source-list a { color: var(--ink-2); text-decoration: underline; font-weight: 400; }
+.source-list a:hover { color: var(--primary-hover); }
 
 /* 파일명에서 주차를 읽었을 때의 안내. 오류가 아니므로 붉게 쓰지 않는다. */
 .caption.notice {
