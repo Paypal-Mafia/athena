@@ -23,6 +23,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 
+# 이 답이 어디서 왔는가. 화면이 근거를 다르게 그리고, 학생이 시험 범위를 판단할 때
+# 쓴다. models.py의 Answer.Source와 같은 문자열이어야 한다(테스트가 지킨다).
+SOURCE_MATERIAL = "material"
+SOURCE_WEB = "web"
+
 # 프롬프트에 싣는 이전 문답의 최대 개수. 자료만으로 이미 2,400 토큰이라
 # 이력이 쌓이는 만큼 응답이 느려지고 비용이 는다.
 MAX_HISTORY_TURNS = 6
@@ -164,6 +169,90 @@ def build_contents(class_offering, question_text, week, pages=None, history=None
         ("pdf", pdf),
         ("text", "".join(text for _, text in layers[cut:])),
     ]
+
+
+# ── 2단계: 인터넷 검색 ──────────────────────────────────────
+#
+# 강의자료에 근거가 없을 때만 여기로 온다. **1단계는 조금도 바뀌지 않는다** —
+# 근거 성립률과 거절 정확도가 그 경로 위에서 재어지는 우리 유일한 자동
+# 잣대이기 때문이다. 한 호출에 검색을 섞으면 모델이 웹 문장을 evidence_quote에
+# 옮겨 적어 성립률이 무너지고, 그때 우리는 원인이 웹인지 추출인지 구분할 수
+# 없게 된다.
+#
+# 이 단계 프롬프트에는 **자료 전문을 싣지 않는다.** 정의상 자료에 없는
+# 질문이라 5,000 토큰을 다시 실어도 답이 나아지지 않고, 실으면 모델이 그 안에서
+# 인용문을 고르려 든다 — 없는 근거를 만들어내는 바로 그 경로다. 인용 규칙도
+# 빼는데, 칠할 자료가 없는 단계에서 "그대로 복사하라"는 지시는 해로울 뿐이다.
+
+# 이 문구는 검색이 돌았을 때와 안 돌았을 때 **둘 다 맞아야 한다.** 무료 티어에서
+# 검색 도구가 막히면(429) 도구 없이 다시 부르는데, "인터넷에서 찾은 내용입니다"라고
+# 지시해 두면 검색하지 않은 답이 검색한 답으로 위장된다.
+_WEB_LAYER = (
+    "학생이 물은 것이 이 주차 강의자료에서 확인되지 않았습니다. 강의자료 밖의 "
+    "지식으로 답하세요.\n"
+    "- 강의자료에서 확인된 내용이 아니라는 점을 한 문장으로 먼저 밝힙니다.\n"
+    "- 확실하지 않으면 모른다고 답하고 추측하지 않습니다.\n"
+    "- 시험 범위는 교수님 자료가 기준이라는 점을 덧붙이지 않습니다 — 화면이 이미 "
+    "표시합니다.\n"
+    "- 이 수업 수준에 맞게, 군더더기 없이 설명합니다.\n\n"
+)
+
+
+def build_web_prompt(class_offering, question_text, week, pages=None, history=None):
+    """검색 단계 프롬프트. pages는 받지만 **싣지 않는다** — 호출부를 1단계와
+    같은 모양으로 두려고 받는다. 자료를 싣지 않는 것이 이 함수의 요점이다.
+    """
+    return (_WEB_LAYER
+            + _class_layer(class_offering)
+            + f"진도: {week}주차\n\n"
+            + _history_block(history)
+            + f"질문: {question_text}")
+
+
+def web_model():
+    """검색에 쓸 모델. Mercury가 기본이어도 검색은 Gemini가 한다."""
+    from qna.services import mercury
+
+    chosen = os.environ.get("QNA_WEB_MODEL")
+    if chosen:
+        return chosen
+    careful = os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    return DEFAULT_MODEL if mercury.handles(careful) else careful
+
+
+def _call_web(prompt, model):
+    """(답변 텍스트, 출처 목록). 테스트는 이 함수를 monkeypatch로 갈아끼운다."""
+    from qna.services import websearch
+
+    text, sources, _usage = websearch.ask(prompt, model)
+    return text, sources
+
+
+def _web_answer(class_offering, question_text, week, history=None):
+    """{"content", "sources"} 또는 None.
+
+    실패하면 None을 돌려주고 호출부가 1단계 답을 그대로 쓴다 — 폴백의 폴백이다.
+    검색이 죽었다고 답을 버리면 근거 없는 답보다 못한 무답이 된다.
+    """
+    from qna.services import websearch
+
+    try:
+        websearch.check_credentials()
+    except RuntimeError as exc:
+        logger.info("%s — 인터넷 검색을 쓰지 않는다.", exc)
+        return None
+
+    prompt = build_web_prompt(class_offering, question_text, week, history=history)
+    try:
+        text, sources = _call_web(prompt, web_model())
+    except Exception:
+        logger.exception("인터넷 검색 실패 — 자료 기반 답을 그대로 쓴다.")
+        return None
+
+    content = (text or "").strip()
+    if not content:
+        return None
+    return {"content": content, "sources": sources or []}
 
 
 def extract_usage(response):
@@ -341,8 +430,8 @@ def _ask_once(class_offering, question_text, week, pages, history, model):
 
 
 def generate_answer(class_offering, question_text, week, pages=None, history=None,
-                    verify_pages=None):
-    """{"content", "evidence_page", "evidence_quote"} 또는 None.
+                    verify_pages=None, allow_web=True):
+    """{"content", "evidence_page", "evidence_quote", "source", "web_sources"} 또는 None.
 
     pages는 프롬프트에 실을 텍스트(열 배치 판), verify_pages는 근거를 되찾을
     기준 텍스트다. 둘이 다른 이유는 material.py 참조.
@@ -350,6 +439,11 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     QNA_FAST_MODEL이 지정돼 있으면 그 모델로 먼저 묻고, 인용문이 원문에서
     되찾아지지 않을 때만 기본 모델로 되묻는다. 지정하지 않으면 지금까지처럼
     한 번만 부른다.
+
+    자료에서 근거를 못 찾았으면 인터넷 검색으로 다시 묻는다(2단계). allow_web을
+    끄면 그 단계를 건너뛴다 — **품질 평가는 반드시 꺼야 한다.** 함정 문항이
+    재는 것이 "자료에 없으면 거절하는가"인데, 켜면 거절하지 않는 게 정답이
+    되어 잣대가 무의미해진다.
 
     LLM 호출 실패는 예외를 밖으로 던지지 않는다. 프롬프트 구성 단계의 오류는
     호출부 버그이므로 그대로 전파된다 — LLM 장애로 위장되면 디버깅이 안 된다.
@@ -379,4 +473,17 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     if not pages or page not in pages:
         page, quote = None, ""
 
-    return {"content": draft["content"], "evidence_page": page, "evidence_quote": quote}
+    # 자료에서 근거를 못 찾았다 — 여기가 지금까지 "모르겠습니다"로 끝났던 자리다.
+    from qna.services import websearch
+
+    if not page and allow_web and websearch.enabled():
+        web = _web_answer(class_offering, question_text, week, history)
+        if web:
+            # 자료에서 온 답이 아니므로 자료 근거는 붙이지 않는다. 붙이면 화면이
+            # 웹에서 온 문장을 자료 몇 쪽이라고 가리킨다 — 거짓말이 된다.
+            return {"content": web["content"], "evidence_page": None,
+                    "evidence_quote": "", "source": SOURCE_WEB,
+                    "web_sources": web["sources"]}
+
+    return {"content": draft["content"], "evidence_page": page, "evidence_quote": quote,
+            "source": SOURCE_MATERIAL, "web_sources": []}

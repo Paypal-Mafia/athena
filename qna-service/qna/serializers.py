@@ -11,15 +11,31 @@ class QuestionSerializer(serializers.ModelSerializer):
     author_name = serializers.CharField(source="author.name", read_only=True)
     answer = serializers.SerializerMethodField()
     evidence = serializers.SerializerMethodField()
+    source = serializers.SerializerMethodField()
+    sources = serializers.SerializerMethodField()
 
     class Meta:
         model = Question
-        fields = ["id", "week", "content", "author_name", "created_at", "answer", "evidence"]
+        fields = ["id", "week", "content", "author_name", "created_at", "answer",
+                  "evidence", "source", "sources"]
 
     def get_answer(self, obj):
         """답변이 없으면 null. 프론트는 이때 "답변 준비 중"을 보여준다."""
         answer = getattr(obj, "answer", None)
         return answer.content if answer else None
+
+    def get_source(self, obj):
+        """"material" | "web" | null. 화면이 이 값으로 근거를 다르게 그린다.
+
+        답변이 없으면 null이다 — 없는 답변에 출처를 붙이면 화면이 그것을 그린다.
+        """
+        answer = getattr(obj, "answer", None)
+        return answer.source if answer else None
+
+    def get_sources(self, obj):
+        """인터넷 검색으로 답했을 때의 출처. 자료 기반 답변은 빈 목록이다."""
+        answer = getattr(obj, "answer", None)
+        return (answer.web_sources or []) if answer else []
 
     def get_evidence(self, obj):
         """근거 페이지·인용문과, 읽는 사람의 자료에서 칠할 구간.

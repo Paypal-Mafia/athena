@@ -82,6 +82,8 @@ class ClassQuestionsView(APIView):
                 content=draft["content"],
                 evidence_page=draft["evidence_page"],
                 evidence_quote=draft["evidence_quote"],
+                source=draft["source"],
+                web_sources=draft["web_sources"],
             )
 
         question.refresh_from_db()

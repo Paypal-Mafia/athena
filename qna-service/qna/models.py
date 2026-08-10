@@ -233,13 +233,29 @@ class Answer(models.Model):
     근거는 페이지 번호와 짧은 인용문만 남긴다. 이 둘은 질문·답변과 함께
     공유되지만, 그것을 자료 위에 칠하는 일은 자기 자료를 가진 사람만 할 수
     있다 — 원본을 공유하지 않는다는 설계가 여기서도 지켜진다.
+
+    자료에서 근거를 못 찾으면 인터넷 검색으로 답한다. 그때는 **어디서 온 답인지
+    반드시 남긴다.** 시험은 교수 자료를 기준으로 나오는데, 검색으로 답한 것을
+    자료 근거와 같은 모양으로 보여주면 학생이 자료에 없는 정의를 자료에 있는
+    것으로 알고 외운다.
     """
+
+    class Source(models.TextChoices):
+        """qna.services.answer의 SOURCE_* 와 같은 문자열이어야 한다(테스트가 지킨다)."""
+
+        MATERIAL = "material", "강의자료"
+        WEB = "web", "인터넷 검색"
 
     question = models.OneToOneField(Question, on_delete=models.CASCADE,
                                     related_name="answer")
     content = models.TextField("답변 내용")
     evidence_page = models.PositiveSmallIntegerField("근거 페이지", null=True, blank=True)
     evidence_quote = models.TextField("근거 인용문", blank=True)
+    # 옛 행은 모두 자료 기반이었으므로 기본값이 그대로 맞다.
+    source = models.CharField("답변 근거", max_length=16,
+                              choices=Source.choices, default=Source.MATERIAL)
+    # [{"title", "uri"}] — 검색으로 답했을 때 모델이 실제로 참고한 문서.
+    web_sources = models.JSONField("인터넷 출처", default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
