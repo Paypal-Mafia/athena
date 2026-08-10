@@ -44,9 +44,35 @@ class QuestionSerializer(serializers.ModelSerializer):
         }
 
 
+class ArchivedQuestionSerializer(QuestionSerializer):
+    """지난 학기 아카이브용 — 재작성된 질문을 보여준다.
+
+    대화 중 나온 "그럼 왜 O(n)이야?"를 그대로 내려주면 맥락 없이 보는 후배에게
+    아무 뜻도 주지 못한다.
+    """
+
+    content = serializers.CharField(source="archive_text", read_only=True)
+
+
 class QuestionCreateSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=2000)
     week = serializers.IntegerField(min_value=MIN_WEEK, max_value=MAX_WEEK)
+
+
+class ConversationSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    week = serializers.IntegerField(read_only=True)
+    started_at = serializers.DateTimeField(read_only=True)
+    ends_at = serializers.DateTimeField(read_only=True)
+    summary = serializers.CharField(read_only=True)
+    is_over = serializers.SerializerMethodField()
+    question_count = serializers.SerializerMethodField()
+
+    def get_is_over(self, obj):
+        return obj.is_over()
+
+    def get_question_count(self, obj):
+        return obj.questions.count()
 
 
 class MaterialUploadSerializer(serializers.Serializer):

@@ -130,6 +130,108 @@ def test_answer_carries_evidence_with_highlight_spans(
     assert evidence["spans"] == [[0, 17]]
 
 
+# ── 이어지는 대화 ────────────────────────────────────────────
+
+def _capture_prompt(monkeypatch, seen):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def capture(prompt):
+        seen.append(prompt)
+        return _reply(answer="답변입니다.")
+
+    monkeypatch.setattr(answer_service, "_call_model", capture)
+
+
+@pytest.mark.django_db
+def test_question_is_attached_to_a_conversation(auth_client, offering, enrollment, monkeypatch):
+    _capture_prompt(monkeypatch, [])
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "선택 정렬이 왜 O(n^2)인가요?", "week": 5,
+    }, format="json")
+
+    question = Question.objects.get()
+    assert question.conversation is not None
+    assert question.conversation.owner_id == question.author_id
+
+
+@pytest.mark.django_db
+def test_follow_up_question_carries_the_earlier_turn(
+    auth_client, offering, enrollment, monkeypatch
+):
+    """"그럼 왜 O(n)이야?"는 앞 문답 없이는 뜻이 통하지 않는다."""
+    seen = []
+    _capture_prompt(monkeypatch, seen)
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "선택 정렬이 왜 O(n^2)인가요?", "week": 5,
+    }, format="json")
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "그럼 삽입 정렬은요?", "week": 5,
+    }, format="json")
+
+    assert "이전 대화" not in seen[0]              # 첫 질문엔 이력이 없다
+    history = seen[1].split("=== 이전 대화 ===")[1]
+    assert "선택 정렬이 왜 O(n^2)인가요?" in history
+    assert "답변입니다." in history
+
+
+@pytest.mark.django_db
+def test_a_different_week_does_not_inherit_the_context(
+    auth_client, offering, enrollment, monkeypatch
+):
+    """주차가 바뀌면 근거 자료가 바뀐다. 맥락을 이어받으면 엉뚱한 답이 된다."""
+    seen = []
+    _capture_prompt(monkeypatch, seen)
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "5주차 질문", "week": 5,
+    }, format="json")
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "6주차 질문", "week": 6,
+    }, format="json")
+
+    assert "5주차 질문" not in seen[1]
+
+
+@pytest.mark.django_db
+def test_unanswered_questions_are_left_out_of_the_history(
+    auth_client, offering, enrollment, user, monkeypatch
+):
+    """답변이 없는 질문을 이력에 넣으면 "답변: " 뒤가 비어 모델이 혼란스러워한다."""
+    Question.objects.create(class_offering=offering, author=user, week=5,
+                            content="답변 없는 앞 질문")
+    seen = []
+    _capture_prompt(monkeypatch, seen)
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "이어지는 질문", "week": 5,
+    }, format="json")
+
+    assert "답변 없는 앞 질문" not in seen[0]
+
+
+@pytest.mark.django_db
+def test_another_students_questions_never_enter_my_context(
+    auth_client, offering, enrollment, other_user, monkeypatch
+):
+    from classes.models import Enrollment
+    Enrollment.objects.create(user=other_user, class_offering=offering)
+    theirs = Question.objects.create(class_offering=offering, author=other_user,
+                                     week=5, content="남의 질문")
+    from qna.models import Answer
+    Answer.objects.create(question=theirs, content="남의 답변")
+
+    seen = []
+    _capture_prompt(monkeypatch, seen)
+
+    auth_client.post(f"/api/classes/{offering.id}/questions", {
+        "content": "내 질문", "week": 5,
+    }, format="json")
+
+    assert "남의 질문" not in seen[0]
+
+
 @pytest.mark.django_db
 def test_evidence_has_no_spans_for_a_reader_without_the_material(
     offering, enrollment, user, other_user, monkeypatch

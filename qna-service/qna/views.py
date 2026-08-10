@@ -8,9 +8,11 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import MAX_WEEK, MIN_WEEK, Answer, ClassMaterial, Question
+from .models import MAX_WEEK, MIN_WEEK, Answer, ClassMaterial, Conversation, Question
 from .permissions import require_enrollment, require_lineage_enrollment
 from .serializers import (
+    ArchivedQuestionSerializer,
+    ConversationSerializer,
     MaterialDetailSerializer,
     MaterialSummarySerializer,
     MaterialUploadSerializer,
@@ -19,6 +21,7 @@ from .serializers import (
 )
 from .services.answer import generate_answer
 from .services.material import MaterialError, extract_pages
+from .services.summary import summarize
 
 
 def _my_materials(user, offering):
@@ -49,10 +52,17 @@ class ClassQuestionsView(APIView):
         form = QuestionCreateSerializer(data=request.data)
         form.is_valid(raise_exception=True)
 
+        week = form.validated_data["week"]
+        conversation = Conversation.for_moment(request.user, offering, week)
+        # 이력은 질문을 만들기 **전에** 모은다 — 지금 질문이 자기 이력에 섞이면
+        # 모델이 이미 답한 질문으로 취급한다.
+        history = conversation.history()
+
         question = Question.objects.create(
             class_offering=offering,
             author=request.user,
-            week=form.validated_data["week"],
+            conversation=conversation,
+            week=week,
             content=form.validated_data["content"],
         )
 
@@ -61,7 +71,7 @@ class ClassQuestionsView(APIView):
         pages = material.page_map() if material else None
 
         # 답변 생성이 실패해도 질문은 이미 저장됐다. Answer만 안 생긴다.
-        draft = generate_answer(offering, question.content, question.week, pages)
+        draft = generate_answer(offering, question.content, question.week, pages, history)
         if draft:
             Answer.objects.create(
                 question=question,
@@ -147,6 +157,42 @@ class ClassMaterialFileView(APIView):
         return response
 
 
+class ClassConversationsView(APIView):
+    """내가 이 수업에서 이어간 대화들과, 끝난 회차의 요약.
+
+    요약은 별도 스케줄러 없이 **조회할 때** 만든다. 수업이 끝난 뒤 들어오면
+    그때 만들어져 보이는 것으로 충분하고, 이 규모에서 크론을 들일 이유가 없다.
+    한 번에 하나만 만든다 — 밀린 대화가 여럿이면 응답이 그만큼 느려진다.
+    """
+
+    def get(self, request, class_id):
+        offering = require_enrollment(request.user, class_id)
+        conversations = Conversation.objects.filter(
+            owner=request.user, class_offering=offering)
+
+        week = request.query_params.get("week")
+        if week:
+            try:
+                conversations = conversations.filter(week=int(week))
+            except ValueError:
+                return Response({"detail": "week는 정수여야 합니다."},
+                                status=status.HTTP_400_BAD_REQUEST)
+
+        conversations = list(conversations)
+        self._summarize_one_if_due(conversations)
+        return Response(ConversationSerializer(conversations, many=True).data)
+
+    @staticmethod
+    def _summarize_one_if_due(conversations):
+        for conversation in conversations:
+            if conversation.summarized_at or not conversation.is_over():
+                continue
+            result = summarize(conversation)
+            if result:
+                conversation.apply_summary(result)
+            return  # 요청 하나에 요약 하나. 밀린 것은 다음 조회에서 이어 만든다.
+
+
 class QuestionDetailView(APIView):
     def get(self, request, question_id):
         question = get_object_or_404(
@@ -163,8 +209,9 @@ class RelatedQuestionsView(APIView):
 
     def get(self, request, class_id):
         offering = require_lineage_enrollment(request.user, class_id)
+        # 사소하거나 중복이라 내려진 질문은 후배에게 보이지 않는다.
         questions = (Question.objects
-                     .filter(class_offering=offering)
+                     .filter(class_offering=offering, archived=True)
                      .select_related("author", "answer"))
 
         week = request.query_params.get("week")
@@ -182,5 +229,5 @@ class RelatedQuestionsView(APIView):
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(questions, request)
         return paginator.get_paginated_response(
-            QuestionSerializer(page, many=True).data
+            ArchivedQuestionSerializer(page, many=True).data
         )

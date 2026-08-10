@@ -21,6 +21,10 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 
+# 프롬프트에 싣는 이전 문답의 최대 개수. 자료만으로 이미 2,400 토큰이라
+# 이력이 쌓이는 만큼 응답이 느려지고 비용이 는다.
+MAX_HISTORY_TURNS = 6
+
 # 답변·근거를 한 번에 받는다. 근거가 없으면 page 0 / quote 빈 문자열로 온다.
 RESPONSE_SCHEMA = {
     "type": "OBJECT",
@@ -47,14 +51,32 @@ _QUOTE_RULES = (
 )
 
 
-def build_prompt(class_offering, question_text, week, pages=None):
+def _history_block(history):
+    """이전 문답을 시간순으로 적은 블록. 이력이 없으면 빈 문자열.
+
+    후속 질문("그럼 왜 O(n)이야?")은 앞 문답 없이는 뜻이 통하지 않는다. 다만
+    자료만으로도 이미 2,400 토큰이라 이력을 무한정 넣으면 프롬프트가 커지고
+    응답이 느려진다 — 최근 MAX_HISTORY_TURNS턴만 싣는다.
+    """
+    if not history:
+        return ""
+    recent = list(history)[-MAX_HISTORY_TURNS:]
+    turns = "\n".join(f"학생: {question}\n답변: {answer}" for question, answer in recent)
+    return (
+        "아래는 같은 수업에서 방금까지 주고받은 이전 대화입니다. "
+        "지금 질문이 이 맥락을 이어받을 수 있습니다.\n\n"
+        f"=== 이전 대화 ===\n{turns}\n=== 끝 ===\n\n"
+    )
+
+
+def build_prompt(class_offering, question_text, week, pages=None, history=None):
     header = (
         f"'{class_offering.name}' 수업({class_offering.professor} 교수, "
         f"{class_offering.dept} 개설, {week}주차)을 듣는 학생의 질문에 답하세요. "
         f"확실하지 않으면 모른다고 답하고 추측하지 마세요.\n\n"
     )
     if not pages:
-        return header + _QUOTE_RULES + f"\n질문: {question_text}"
+        return header + _QUOTE_RULES + "\n" + _history_block(history) + f"질문: {question_text}"
 
     material = "\n\n".join(f"[p.{number}]\n{text}"
                            for number, text in sorted(pages.items()) if text)
@@ -64,6 +86,7 @@ def build_prompt(class_offering, question_text, week, pages=None):
           "자료에 없는 내용은 모른다고 답하세요.\n\n"
         + _QUOTE_RULES
         + f"\n=== 강의자료 ===\n{material}\n=== 끝 ===\n\n"
+        + _history_block(history)
         + f"질문: {question_text}"
     )
 
@@ -88,7 +111,7 @@ def _call_model(prompt):
     return response.text or ""
 
 
-def generate_answer(class_offering, question_text, week, pages=None):
+def generate_answer(class_offering, question_text, week, pages=None, history=None):
     """{"content", "evidence_page", "evidence_quote"} 또는 None.
 
     LLM 호출 실패는 예외를 밖으로 던지지 않는다. 프롬프트 구성 단계의 오류는
@@ -98,7 +121,7 @@ def generate_answer(class_offering, question_text, week, pages=None):
         logger.info("GEMINI_API_KEY가 없어 답변을 생성하지 않는다.")
         return None
 
-    prompt = build_prompt(class_offering, question_text, week, pages)
+    prompt = build_prompt(class_offering, question_text, week, pages, history)
     try:
         raw = _call_model(prompt)
     except Exception:

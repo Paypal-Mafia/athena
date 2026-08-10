@@ -1,7 +1,11 @@
+from datetime import datetime, time, timedelta
+
+from classes.services.schedule import session_window
 from classes.services.semester import MAX_WEEK, MIN_WEEK
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 
 class Question(models.Model):
@@ -15,10 +19,19 @@ class Question(models.Model):
                                        related_name="questions")
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                related_name="questions")
+    # 이 질문이 속한 대화. 기존 행에는 없으므로 null을 허용한다.
+    conversation = models.ForeignKey("qna.Conversation", on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="questions")
     week = models.PositiveSmallIntegerField(
         "주차", validators=[MinValueValidator(MIN_WEEK), MaxValueValidator(MAX_WEEK)]
     )
     content = models.TextField("질문 내용")
+    # 대화 중 나온 질문은 그대로는 아카이브에 쓸 수 없다("그럼 왜 O(n)이야?").
+    # 수업이 끝날 때 앞뒤 맥락 없이 읽히도록 다시 쓴 것을 여기 담는다. 비어 있으면
+    # 원문을 그대로 쓴다 — 대화 기능 이전에 쌓인 질문들이 그렇다.
+    archived_content = models.TextField("아카이브용 질문", blank=True)
+    # 사소하거나 중복이라 후배에게 보일 가치가 없다고 판단된 질문은 내린다.
+    archived = models.BooleanField("아카이브 노출", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -32,6 +45,111 @@ class Question(models.Model):
 
     def __str__(self):
         return f"[{self.week}주차] {self.content[:30]}"
+
+    @property
+    def archive_text(self):
+        """아카이브에 보일 질문 — 재작성이 있으면 그것, 없으면 원문."""
+        return self.archived_content or self.content
+
+
+class Conversation(models.Model):
+    """한 사람이 한 수업에서 한 회차 동안 이어간 대화.
+
+    대화 단위를 "오늘 수업 회차"로 잡는다. 시간표에 시작·종료가 이미 있어서
+    경계가 공짜로 나오고, "수업 끝 → 오늘 질문 요약"이라는 흐름과 맞는다.
+
+    수업 시간 밖 질문(복습·시험 전날)은 그날 단위로 따로 묶는다. 수업 중
+    대화에 섞으면 요약이 뒤죽박죽이 된다. 시간표가 비어 있는 강좌(128건)도
+    같은 방식으로 하루 한 대화가 된다.
+
+    주차도 키에 넣는다 — 주차가 바뀌면 근거 자료가 바뀌므로, 맥락을 그대로
+    이어받으면 엉뚱한 자료를 근거로 답하게 된다.
+    """
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                              related_name="conversations")
+    class_offering = models.ForeignKey("classes.ClassOffering", on_delete=models.CASCADE,
+                                       related_name="conversations")
+    week = models.PositiveSmallIntegerField(
+        "주차", validators=[MinValueValidator(MIN_WEEK), MaxValueValidator(MAX_WEEK)]
+    )
+    started_at = models.DateTimeField("회차 시작")
+    # 시간표를 모르는 대화는 언제 끝나는지 알 수 없다.
+    ends_at = models.DateTimeField("회차 종료", null=True, blank=True)
+    summary = models.TextField("수업 요약", blank=True)
+    summarized_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "대화"
+        ordering = ["-started_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "class_offering", "week", "started_at"],
+                name="uniq_conversation_per_meeting",
+            )
+        ]
+        indexes = [models.Index(fields=["owner", "class_offering", "-started_at"])]
+
+    def __str__(self):
+        return f"[{self.week}주차] {timezone.localtime(self.started_at):%Y-%m-%d %H:%M}"
+
+    @classmethod
+    def for_moment(cls, user, class_offering, week, when=None):
+        """이 순간이 속한 대화. 없으면 만든다."""
+        when = when or timezone.now()
+        local = timezone.localtime(when)
+        window = session_window(class_offering.schedule, local.replace(tzinfo=None))
+
+        if window:
+            started, ends = (timezone.make_aware(moment) for moment in window)
+        else:
+            # 수업 시간이 아니거나 시간표를 모른다 — 그날 하루를 한 대화로 본다.
+            started = timezone.make_aware(datetime.combine(local.date(), time.min))
+            ends = None
+
+        conversation, _ = cls.objects.get_or_create(
+            owner=user, class_offering=class_offering, week=week, started_at=started,
+            defaults={"ends_at": ends},
+        )
+        return conversation
+
+    def history(self):
+        """[(질문, 답변)] 시간순. 답변이 없는 질문은 뺀다.
+
+        "답변: " 뒤가 비어 있으면 모델이 그 자리를 채우려 들거나, 앞 질문이
+        답을 못 받았다는 사실을 답변에 섞는다.
+        """
+        turns = (self.questions
+                 .filter(answer__isnull=False)
+                 .select_related("answer")
+                 .order_by("created_at", "id"))
+        return [(question.content, question.answer.content) for question in turns]
+
+    def apply_summary(self, result):
+        """요약 서비스가 돌려준 것을 저장한다.
+
+        재작성이 채택된 질문만 아카이브에 남기고, 나머지는 내린다. 여러 번
+        돌려도 결과가 같도록 매번 덮어쓴다.
+        """
+        self.summary = result["summary"]
+        self.summarized_at = timezone.now()
+        self.save(update_fields=["summary", "summarized_at"])
+
+        for question_id, rewritten in result["rewrites"].items():
+            self.questions.filter(id=question_id).update(
+                archived_content=rewritten, archived=True)
+        if result["dropped"]:
+            self.questions.filter(id__in=result["dropped"]).update(archived=False)
+
+    def is_over(self, when=None):
+        """이 대화가 닫혔는가 — 요약을 내보낼 때가 됐는지 판단한다."""
+        when = when or timezone.now()
+        if self.ends_at:
+            return when >= self.ends_at
+        # 끝나는 시각을 모르면 날이 바뀐 것으로 닫는다.
+        next_day = timezone.localtime(self.started_at).date() + timedelta(days=1)
+        return timezone.localtime(when).date() >= next_day
 
 
 class ClassMaterial(models.Model):

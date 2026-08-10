@@ -59,6 +59,60 @@ def test_prompt_without_material_says_so(offering):
     assert "강의자료" not in prompt.split("질문:")[0] or "없" in prompt
 
 
+# ── 대화 이력 ────────────────────────────────────────────────
+
+HISTORY = [
+    ("선택 정렬이 왜 O(n^2)인가요?", "removeMin을 n회 하기 때문입니다."),
+    ("그럼 삽입 정렬은요?", "삽입 쪽이 O(n)씩 듭니다."),
+]
+
+
+@pytest.mark.django_db
+def test_prompt_carries_earlier_turns(offering):
+    """후속 질문("그럼 왜 O(n)이야?")은 앞 문답 없이는 뜻이 통하지 않는다."""
+    prompt = answer_service.build_prompt(offering, "그럼 왜 O(n)이야?", 5,
+                                         pages=MATERIAL, history=HISTORY)
+
+    assert "선택 정렬이 왜 O(n^2)인가요?" in prompt
+    assert "removeMin을 n회 하기 때문입니다." in prompt
+    assert "그럼 삽입 정렬은요?" in prompt
+
+
+@pytest.mark.django_db
+def test_history_keeps_chronological_order(offering):
+    """순서가 뒤집히면 모델이 "그럼"이 무엇을 받는지 잘못 읽는다."""
+    prompt = answer_service.build_prompt(offering, "질문", 5, history=HISTORY)
+
+    assert prompt.index("선택 정렬이 왜") < prompt.index("그럼 삽입 정렬은요?")
+
+
+@pytest.mark.django_db
+def test_current_question_comes_after_history(offering):
+    """지금 묻는 것이 이력에 섞이면 모델이 이미 답한 질문으로 취급한다."""
+    prompt = answer_service.build_prompt(offering, "지금 묻는 것", 5, history=HISTORY)
+
+    assert prompt.index("그럼 삽입 정렬은요?") < prompt.index("지금 묻는 것")
+
+
+@pytest.mark.django_db
+def test_history_is_capped_to_recent_turns(offering):
+    """자료만 2,400 토큰이다. 이력이 무한정 쌓이면 프롬프트가 커지고 느려진다."""
+    long_history = [(f"질문{i}", f"답변{i}") for i in range(20)]
+
+    prompt = answer_service.build_prompt(offering, "지금", 5, history=long_history)
+
+    assert "질문19" in prompt      # 최근 것은 남는다
+    assert "질문0" not in prompt   # 오래된 것은 잘린다
+
+
+@pytest.mark.django_db
+def test_no_history_prompt_is_unchanged(offering):
+    """첫 질문에는 대화 안내가 붙지 않는다 — 없는 맥락을 있는 척하면 안 된다."""
+    prompt = answer_service.build_prompt(offering, "질문", 5)
+
+    assert "이전 대화" not in prompt
+
+
 # ── 생성 ────────────────────────────────────────────────────
 
 @pytest.mark.django_db
