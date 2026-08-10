@@ -241,8 +241,23 @@ main:has(.workspace) { max-width: 1080px; }
 }
 .workspace .card { margin-top: 0; }
 .workspace-material { padding: 16px; position: sticky; top: 64px; }
-.workspace-side { display: flex; flex-direction: column; gap: 16px; }
+
+/* 대화가 쌓여도 질문 입력은 늘 보여야 한다. 오른쪽 열을 화면 높이에 맞춰
+   고정하고, 늘어나는 것은 대화 카드 안쪽에서만 스크롤시킨다. */
+.workspace-side {
+  position: sticky;
+  top: 64px;
+  /* 스크롤 맨 위에서는 이 열이 페이지 머리말(약 200px) 아래에서 시작한다.
+     그 높이를 빼지 않으면 첫 화면에서 질문 입력이 아래로 잘려 나간다. */
+  max-height: calc(100vh - 215px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 .workspace-side > .card { padding: 16px; }
+/* 줄어드는 것은 대화 카드 하나뿐이다. 안 그러면 선배 질문과 입력까지 눌려 잘린다. */
+.workspace-side > * { flex: none; }
+.workspace-side > .card:has(.conversation) { flex: 1; min-height: 0; display: flex; }
 .past-mini .card { border: none; margin-top: 8px; }
 .past-mini .caption { display: block; padding: 6px 0 0; }
 .list-compact .qa-item { padding: 7px 0; }
@@ -289,8 +304,30 @@ main:has(.workspace) { max-width: 1080px; }
 }
 .upload .caption { display: block; margin-top: 14px; }
 
-.answer-panel .q { margin-top: 8px; }
-.answer-panel .caption { display: block; margin-top: 8px; }
+/* 오늘 대화 — 턴이 쌓이므로 길어지면 안쪽에서 스크롤한다 */
+.conversation { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; width: 100%; }
+.conversation-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.turn + .turn { border-top: 1px solid var(--line); padding-top: 12px; }
+.turn .q { font-size: 14px; }
+.turn .answer { margin-top: 8px; }
+.turn .caption { display: block; margin-top: 6px; }
+
+/* 수업이 끝난 뒤에만 나온다 */
+.summary {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.summary p { margin: 0; font-size: 14px; }
 
 /* 목록에서 문답을 골라 근거를 자료 위에 다시 띄운다 */
 .qa-pick {
@@ -313,6 +350,9 @@ main:has(.workspace) { max-width: 1080px; }
 @media (max-width: 860px) {
   .workspace { grid-template-columns: 1fr; }
   .workspace-material { position: static; }
+  /* 한 열로 쌓이면 화면 높이에 묶을 이유가 없다 — 페이지 스크롤에 맡긴다 */
+  .workspace-side { position: static; max-height: none; }
+  .conversation-turns { max-height: 60vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {

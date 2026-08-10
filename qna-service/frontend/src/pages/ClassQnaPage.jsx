@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
+import ConversationPanel from "./ConversationPanel";
 import MaterialViewer from "./MaterialViewer";
 import PastQuestions from "./PastQuestions";
 import QuestionList from "./QuestionList";
@@ -28,7 +29,7 @@ export default function ClassQnaPage() {
   const [material, setMaterial] = useState(null);
   const [viewerPage, setViewerPage] = useState(1);
   const [spans, setSpans] = useState([]);
-  const [latest, setLatest] = useState(null);
+  const [conversation, setConversation] = useState(null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -48,7 +49,8 @@ export default function ClassQnaPage() {
       });
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 주차가 바뀌면 그 주차 자료로 갈아끼운다. 근거 강조는 지난 답변의 것이므로 지운다.
+  // 주차가 바뀌면 그 주차 자료와 대화로 갈아끼운다. 근거 강조는 지난 답변의
+  // 것이므로 지운다.
   useEffect(() => {
     let ignore = false;
     setSpans([]);
@@ -56,6 +58,10 @@ export default function ClassQnaPage() {
     api("GET", `/classes/${id}/materials/${week}`)
       .then((m) => { if (!ignore) setMaterial(m); })
       .catch(() => { if (!ignore) setMaterial(null); });
+    // 목록은 최신순이라 첫 번째가 지금 이어가는 대화다.
+    api("GET", `/classes/${id}/conversations?week=${week}`)
+      .then((rows) => { if (!ignore) setConversation(rows?.[0] ?? null); })
+      .catch(() => { if (!ignore) setConversation(null); });
     return () => { ignore = true; };
   }, [id, week]);
 
@@ -93,7 +99,6 @@ export default function ClassQnaPage() {
    * 보는 사람은 그 강조를 새 답변의 근거로 읽는다.
    */
   const showEvidence = (question) => {
-    setLatest(question);
     if (question.evidence?.page) {
       setViewerPage(question.evidence.page);
       setSpans(question.evidence.spans ?? []);
@@ -110,6 +115,11 @@ export default function ClassQnaPage() {
       const created = await api("POST", `/classes/${id}/questions`, { content, week });
       setQuestions((prev) => [created, ...prev]);
       setContent("");
+      // 서버를 다시 부르지 않고 이어 붙인다 — 대화가 끊겨 보이면 안 된다.
+      setConversation((prev) => ({
+        ...(prev ?? { id: null, week, is_over: false, summary: "" }),
+        questions: [...(prev?.questions ?? []), created],
+      }));
       showEvidence(created);
     } catch (err) {
       setError(err instanceof ApiError ? flattenErrors(err.data) : "서버에 연결할 수 없어요.");
@@ -155,21 +165,8 @@ export default function ClassQnaPage() {
               <PastQuestions classId={id} week={week} onSelect={showEvidence} />
             </div>
 
-            <div className="card answer-panel">
-              <span className="overline">답변</span>
-              {latest ? (
-                <>
-                  <p className="q">{latest.content}</p>
-                  {latest.answer
-                    ? <div className="answer">{latest.answer}</div>
-                    : <p className="muted">답변을 만들지 못했어요.</p>}
-                  {latest.evidence?.page && (
-                    <p className="caption">근거: 왼쪽 자료 {latest.evidence.page}쪽</p>
-                  )}
-                </>
-              ) : (
-                <p className="muted">자료를 보다 막히는 곳을 아래에 물어보세요.</p>
-              )}
+            <div className="card">
+              <ConversationPanel conversation={conversation} onSelect={showEvidence} />
             </div>
 
             <form className="card" onSubmit={submit}>
@@ -194,7 +191,9 @@ export default function ClassQnaPage() {
         <span className="overline">이 수업의 질문</span>
         {page && page.count === 0 && questions.length === 0
           ? <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
-          : <div className="card"><QuestionList questions={questions} onSelect={showEvidence} /></div>}
+          : <div className="card class-questions">
+              <QuestionList questions={questions} onSelect={showEvidence} />
+            </div>}
         {page?.next && (
           <p><button type="button" className="btn btn-sm" onClick={loadMore}>더 보기</button></p>
         )}

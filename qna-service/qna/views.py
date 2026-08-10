@@ -180,7 +180,10 @@ class ClassConversationsView(APIView):
 
         conversations = list(conversations)
         self._summarize_one_if_due(conversations)
-        return Response(ConversationSerializer(conversations, many=True).data)
+        return Response(ConversationSerializer(
+            conversations, many=True,
+            context={"materials": _my_materials(request.user, offering)},
+        ).data)
 
     @staticmethod
     def _summarize_one_if_due(conversations):

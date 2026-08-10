@@ -42,9 +42,21 @@ const MATERIAL = {
   },
 };
 
-function mockBackend({ questions = [UNANSWERED, ANSWERED], week = 3, material = null } = {}) {
+const CONVERSATION = {
+  id: 11, week: 3, started_at: "2026-09-15T13:30:00+09:00",
+  ends_at: "2026-09-15T15:00:00+09:00", is_over: false, summary: "",
+  questions: [
+    { ...UNANSWERED, id: 21, week: 3, content: "선택 정렬이 왜 O(n^2)인가요?",
+      answer: "removeMin 때문입니다." },
+  ],
+};
+
+function mockBackend({
+  questions = [UNANSWERED, ANSWERED], week = 3, material = null, conversations = [],
+} = {}) {
   api.mockImplementation((method, path) => {
     if (path === "/classes/mine") return Promise.resolve([OFFERING]);
+    if (path.startsWith("/classes/7/conversations")) return Promise.resolve(conversations);
     if (path === "/semester/current")
       return Promise.resolve({ year: 2026, semester: "2학기", week });
     if (path === "/classes/7/questions" && method === "GET")
@@ -101,7 +113,7 @@ describe("ClassQnaPage", () => {
 
   it("질문을 제출하면 목록 맨 위에 새 질문이 붙는다", async () => {
     mockBackend({ questions: [] });
-    renderPage();
+    const { container } = renderPage();
     await waitFor(() => screen.getByRole("button", { name: "질문하기" }));
 
     const created = { ...UNANSWERED, id: 9, content: "새 질문입니다" };
@@ -114,11 +126,11 @@ describe("ClassQnaPage", () => {
       { target: { value: "새 질문입니다" } });
     fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
 
-    // textarea 자체의 텍스트로도 통과해버리는 함정을 피하려고, 목록(ul[role=list]) 안을
-    // 명시적으로 겨냥하고 빈 상태 문구가 사라졌는지도 함께 확인한다.
-    const list = await screen.findByRole("list");
-    await waitFor(() =>
-      expect(within(list).getByText("새 질문입니다")).toBeInTheDocument());
+    // textarea나 대화 패널의 텍스트로 통과해버리는 함정을 피하려고, 이 수업의
+    // 질문 목록 안을 명시적으로 겨냥하고 빈 상태 문구가 사라졌는지도 확인한다.
+    await waitFor(() => expect(
+      within(container.querySelector(".class-questions")).getByText("새 질문입니다"),
+    ).toBeInTheDocument());
     expect(screen.queryByText(/아직 질문이 없어요/)).toBeNull();
   });
 
@@ -204,9 +216,9 @@ describe("ClassQnaPage", () => {
       { target: { value: "퀵 정렬은요?" } });
     fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
 
-    // 답변은 패널과 목록 양쪽에 나오므로 패널로 좁혀 확인한다
+    // 답변은 대화와 목록 양쪽에 나오므로 대화로 좁혀 확인한다
     await waitFor(() =>
-      expect(within(container.querySelector(".answer-panel")).getByText(/자료에 없습니다/))
+      expect(within(container.querySelector(".conversation")).getByText(/자료에 없습니다/))
         .toBeInTheDocument());
     expect(screen.getByText("1 / 3")).toBeInTheDocument();
     expect(container.querySelectorAll("mark")).toHaveLength(0);
@@ -246,6 +258,79 @@ describe("ClassQnaPage", () => {
 
     await waitFor(() => expect(container.querySelectorAll("mark")).toHaveLength(0));
     expect(screen.getByText("2 / 3")).toBeInTheDocument();   // 페이지는 그대로 둔다
+  });
+
+  // ── 이어지는 대화 ─────────────────────────────────────────
+
+  it("이 주차의 대화를 불러와 문답을 보여준다", async () => {
+    mockBackend({ conversations: [CONVERSATION] });
+    const { container } = renderPage();
+
+    await waitFor(() => expect(api).toHaveBeenCalledWith(
+      "GET", "/classes/7/conversations?week=3"));
+    await waitFor(() =>
+      expect(within(container.querySelector(".conversation"))
+        .getByText(/선택 정렬이 왜/)).toBeInTheDocument());
+  });
+
+  it("질문을 하면 대화에 이어 붙는다", async () => {
+    mockBackend({ questions: [], conversations: [CONVERSATION] });
+    const { container } = renderPage();
+    await waitFor(() => screen.getByRole("button", { name: "질문하기" }));
+
+    api.mockImplementation((method, path) =>
+      method === "POST" && path === "/classes/7/questions"
+        ? Promise.resolve({ ...UNANSWERED, id: 99, week: 3,
+                            content: "그럼 삽입 정렬은요?", answer: "그쪽은 O(n)입니다." })
+        : Promise.resolve(null));
+
+    fireEvent.change(screen.getByPlaceholderText(/궁금했던 것/),
+      { target: { value: "그럼 삽입 정렬은요?" } });
+    fireEvent.click(screen.getByRole("button", { name: "질문하기" }));
+
+    const panel = () => within(container.querySelector(".conversation"));
+    await waitFor(() => expect(panel().getByText("그럼 삽입 정렬은요?")).toBeInTheDocument());
+    // 앞선 문답도 그대로 남아 있어야 대화로 읽힌다
+    expect(panel().getByText(/선택 정렬이 왜/)).toBeInTheDocument();
+  });
+
+  it("수업이 끝나 요약이 오면 보여준다", async () => {
+    mockBackend({
+      conversations: [{ ...CONVERSATION, is_over: true, summary: "오늘은 정렬을 다뤘습니다." }],
+    });
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText("오늘은 정렬을 다뤘습니다.")).toBeInTheDocument());
+  });
+
+  it("주차를 바꾸면 그 주차 대화를 불러온다", async () => {
+    mockBackend({ conversations: [CONVERSATION] });
+    renderPage();
+    await waitFor(() => screen.getByLabelText(/주차/));
+
+    fireEvent.change(screen.getByLabelText(/주차/), { target: { value: "9" } });
+
+    await waitFor(() => expect(api).toHaveBeenCalledWith(
+      "GET", "/classes/7/conversations?week=9"));
+  });
+
+  it("대화의 문답을 누르면 그 근거를 자료 위에 다시 띄운다", async () => {
+    const withEvidence = {
+      ...CONVERSATION,
+      questions: [{ ...CONVERSATION.questions[0],
+                    evidence: { page: 2, quote: "우선순위 큐를 무순리스트로 구현",
+                                spans: [[0, 17]] } }],
+    };
+    mockBackend({ material: MATERIAL, conversations: [withEvidence] });
+    const { container } = renderPage();
+    await waitFor(() => screen.getByText("1 / 3"));
+
+    fireEvent.click(within(container.querySelector(".conversation"))
+      .getByRole("button", { name: /선택 정렬이 왜/ }));
+
+    await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
+    expect(container.querySelectorAll("mark")).toHaveLength(1);
   });
 
   it("주차를 바꾸면 그 주차 자료를 불러온다", async () => {

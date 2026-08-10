@@ -66,13 +66,15 @@ class ConversationSerializer(serializers.Serializer):
     ends_at = serializers.DateTimeField(read_only=True)
     summary = serializers.CharField(read_only=True)
     is_over = serializers.SerializerMethodField()
-    question_count = serializers.SerializerMethodField()
+    questions = serializers.SerializerMethodField()
 
     def get_is_over(self, obj):
         return obj.is_over()
 
-    def get_question_count(self, obj):
-        return obj.questions.count()
+    def get_questions(self, obj):
+        """이 대화의 문답을 시간순으로. 새로고침해도 대화가 보여야 한다."""
+        turns = obj.questions.select_related("author", "answer").order_by("created_at", "id")
+        return QuestionSerializer(turns, many=True, context=self.context).data
 
 
 class MaterialUploadSerializer(serializers.Serializer):

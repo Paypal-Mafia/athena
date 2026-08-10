@@ -75,6 +75,45 @@ def test_week_filter(auth_client, offering, enrollment, user):
 
 
 @pytest.mark.django_db
+def test_conversation_carries_its_turns_in_order(auth_client, offering, enrollment, user):
+    """새로고침해도 대화가 보여야 한다 — 화면이 턴을 다시 받을 길이 여기뿐이다."""
+    conversation = Conversation.for_moment(user, offering, week=5)
+    add_turn(conversation, "선택 정렬이 왜 O(n^2)인가요?", "removeMin 때문입니다.")
+    add_turn(conversation, "그럼 삽입 정렬은요?", "그쪽은 삽입이 O(n)입니다.")
+
+    rows = auth_client.get(f"/api/classes/{offering.id}/conversations").json()
+
+    turns = rows[0]["questions"]
+    assert [turn["content"] for turn in turns] == [
+        "선택 정렬이 왜 O(n^2)인가요?", "그럼 삽입 정렬은요?"]
+    assert turns[0]["answer"] == "removeMin 때문입니다."
+
+
+@pytest.mark.django_db
+def test_turns_carry_evidence_spans_from_my_material(
+    auth_client, offering, enrollment, user
+):
+    """대화 안에서도 근거를 눌러 자료 위에 다시 띄울 수 있어야 한다."""
+    from qna.models import ClassMaterial
+
+    ClassMaterial.objects.create(
+        owner=user, class_offering=offering, week=5,
+        filename="5주차.pdf", pages={"2": "우선순위 큐를 무순리스트로 구현"},
+    )
+    conversation = Conversation.for_moment(user, offering, week=5)
+    question = Question.objects.create(class_offering=offering, author=user,
+                                       conversation=conversation, week=5, content="질문")
+    Answer.objects.create(question=question, content="답변", evidence_page=2,
+                          evidence_quote="우선순위 큐를 무순리스트로 구현")
+
+    rows = auth_client.get(f"/api/classes/{offering.id}/conversations").json()
+
+    evidence = rows[0]["questions"][0]["evidence"]
+    assert evidence["page"] == 2
+    assert evidence["spans"] == [[0, 17]]
+
+
+@pytest.mark.django_db
 def test_a_finished_conversation_gets_summarized_on_read(
     auth_client, offering, enrollment, user, monkeypatch
 ):
