@@ -160,6 +160,8 @@ def score_case(case, outcome, pages):
         "answer": outcome.get("answer", ""),
         "evidence_page": page,
         "evidence_quote": quote,
+        # 캐스케이드에서 실제로 몇 번 물었는가. 되묻기 비율이 곧 이 설계의 값이다.
+        "models_used": outcome.get("models_used"),
         "error": None,
     }
 

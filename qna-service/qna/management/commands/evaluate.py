@@ -58,6 +58,9 @@ class Command(BaseCommand):
         parser.add_argument("--kind", action="append",
                             help="이 유형만 돌린다. 여러 번 줄 수 있다 (예: --kind visual)")
         parser.add_argument("--model", help="모델을 갈아끼워 잰다 (계획 D)")
+        parser.add_argument("--fast-model", dest="fast_model",
+                            help="이 모델로 먼저 답하고, 근거가 성립하지 않을 때만 "
+                                 "--model로 되묻는다 (캐스케이드)")
         parser.add_argument("--with-pdf", action="store_true", dest="with_pdf",
                             help="자료 원본 PDF를 함께 보낸다 (계획 C — 멀티모달)")
         parser.add_argument("--retries", type=int, default=4,
@@ -99,27 +102,42 @@ class Command(BaseCommand):
                 pdfs[week] = bytes(material.original_pdf)
 
         model = options.get("model") or answer_service.DEFAULT_MODEL
+        chain = [options["fast_model"], model] if options.get("fast_model") else [model]
         # 자료 확인과 같은 원칙 — 반쯤 돌다 멈추면 시간과 할당량만 쓰고 결과는 못 쓴다.
-        try:
-            answer_service.check_credentials(model)
-        except RuntimeError as exc:
-            raise CommandError(str(exc))
+        for candidate in chain:
+            try:
+                answer_service.check_credentials(candidate)
+            except RuntimeError as exc:
+                raise CommandError(str(exc))
 
         mode = "자료 원본 동봉" if options.get("with_pdf") else "텍스트만"
-        self.stdout.write(f"{suite['name']} · {len(cases)}문항 · {model} · {mode}\n")
+        self.stdout.write(f"{suite['name']} · {len(cases)}문항 · {' → '.join(chain)} "
+                          f"· {mode}\n")
 
         def ask(week, question, history):
             contents = answer_service.build_contents(
                 offering, question, week, prompt_pages[week], history, pdf=pdfs.get(week))
-            started = time.perf_counter()
-            raw, usage = answer_service.call_contents_raw(contents, model=model)
-            latency_ms = int((time.perf_counter() - started) * 1000)
+            spent = {"latency_ms": 0, "prompt_tokens": 0,
+                     "cached_tokens": 0, "output_tokens": 0}
 
-            data = json.loads(raw)
-            return {"answer": str(data.get("answer") or ""),
-                    "evidence_page": data.get("evidence_page") or 0,
-                    "evidence_quote": str(data.get("evidence_quote") or ""),
-                    "latency_ms": latency_ms, **usage}
+            def attempt(candidate):
+                started = time.perf_counter()
+                raw, usage = answer_service.call_contents_raw(contents, model=candidate)
+                # 되묻기까지 포함한 값이라야 사용자가 실제로 겪는 지연·비용이 된다.
+                spent["latency_ms"] += int((time.perf_counter() - started) * 1000)
+                for key, value in usage.items():
+                    spent[key] += value
+                data = json.loads(raw)
+                return {"content": str(data.get("answer") or ""),
+                        "evidence_page": data.get("evidence_page") or 0,
+                        "evidence_quote": str(data.get("evidence_quote") or "")}
+
+            draft, used = answer_service.cascade(chain, attempt, materials[week])
+            draft = draft or {"content": "", "evidence_page": 0, "evidence_quote": ""}
+            return {"answer": draft["content"],
+                    "evidence_page": draft["evidence_page"],
+                    "evidence_quote": draft["evidence_quote"],
+                    "models_used": used, **spent}
 
         scores = run_suite(cases, materials, with_retry(ask, retries=options["retries"]))
         summary = aggregate(scores)

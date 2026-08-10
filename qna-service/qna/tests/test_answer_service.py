@@ -138,7 +138,7 @@ def test_returns_none_when_llm_call_raises(offering, monkeypatch):
 @pytest.mark.django_db
 def test_returns_content_and_evidence(offering, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply())
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt, model=None: _reply())
 
     draft = answer_service.generate_answer(offering, "질문", 3, pages=MATERIAL)
 
@@ -150,7 +150,7 @@ def test_returns_content_and_evidence(offering, monkeypatch):
 @pytest.mark.django_db
 def test_blank_answer_becomes_none(offering, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply(answer="   "))
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt, model=None: _reply(answer="   "))
 
     assert answer_service.generate_answer(offering, "질문", 3) is None
 
@@ -159,7 +159,7 @@ def test_blank_answer_becomes_none(offering, monkeypatch):
 def test_malformed_json_becomes_none(offering, monkeypatch):
     """구조화 출력이 깨지면 답변을 만들지 않는다 — 반쪽 답변을 저장하지 않는다."""
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: "설명만 있고 JSON이 아님")
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt, model=None: "설명만 있고 JSON이 아님")
 
     assert answer_service.generate_answer(offering, "질문", 3) is None
 
@@ -170,7 +170,8 @@ def test_page_zero_means_no_evidence(offering, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(
         answer_service, "_call_model",
-        lambda prompt: _reply(answer="자료에 없습니다.", evidence_page=0, evidence_quote=""),
+        lambda prompt, model=None: _reply(answer="자료에 없습니다.", evidence_page=0,
+                                          evidence_quote=""),
     )
 
     draft = answer_service.generate_answer(offering, "질문", 3, pages=MATERIAL)
@@ -184,7 +185,7 @@ def test_page_zero_means_no_evidence(offering, monkeypatch):
 def test_evidence_dropped_when_page_not_in_material(offering, monkeypatch):
     """모델이 없는 페이지를 가리키면 근거로 인정하지 않는다."""
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply(evidence_page=99))
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt, model=None: _reply(evidence_page=99))
 
     draft = answer_service.generate_answer(offering, "질문", 3, pages=MATERIAL)
 

@@ -71,9 +71,11 @@ class ClassQuestionsView(APIView):
         # 프롬프트에는 열 배치를 살린 판을 싣는다 — 표가 표로 남아야 모델이 어느 값이
         # 어느 작업인지 읽는다. 근거 하이라이트는 계속 page_map() 기준이다.
         pages = material.layout_map() if material else None
+        verify_pages = material.page_map() if material else None
 
         # 답변 생성이 실패해도 질문은 이미 저장됐다. Answer만 안 생긴다.
-        draft = generate_answer(offering, question.content, question.week, pages, history)
+        draft = generate_answer(offering, question.content, question.week, pages,
+                                history, verify_pages=verify_pages)
         if draft:
             Answer.objects.create(
                 question=question,

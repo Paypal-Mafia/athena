@@ -47,7 +47,7 @@ def test_question_gets_answer_when_model_responds(
     auth_client, offering, enrollment, monkeypatch
 ):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply())
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt, model=None: _reply())
 
     response = auth_client.post(f"/api/classes/{offering.id}/questions", {
         "content": "중간고사 범위가 어디까지인가요?", "week": 7,
@@ -71,7 +71,7 @@ def test_my_material_is_sent_to_the_model(auth_client, offering, enrollment, use
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     seen = {}
 
-    def capture(prompt):
+    def capture(prompt, model=None):
         seen["prompt"] = prompt
         return _reply()
 
@@ -95,7 +95,8 @@ def test_material_of_a_different_week_is_not_used(
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     seen = {}
     monkeypatch.setattr(answer_service, "_call_model",
-                        lambda prompt: (seen.setdefault("prompt", prompt), _reply())[1])
+                        lambda prompt, model=None: (seen.setdefault("prompt", prompt),
+                                                    _reply())[1])
 
     auth_client.post(f"/api/classes/{offering.id}/questions", {
         "content": "질문", "week": 7,
@@ -115,7 +116,7 @@ def test_answer_carries_evidence_with_highlight_spans(
         pages={"1": "머리말", "2": "우선순위 큐를 무순리스트로 구현\n실행시간"},
     )
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.setattr(answer_service, "_call_model", lambda prompt: _reply(
+    monkeypatch.setattr(answer_service, "_call_model", lambda prompt, model=None: _reply(
         answer="무순리스트로 구현합니다.", evidence_page=2,
         evidence_quote="우선순위 큐를 무순리스트로 구현",
     ))
@@ -135,7 +136,7 @@ def test_answer_carries_evidence_with_highlight_spans(
 def _capture_prompt(monkeypatch, seen):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 
-    def capture(prompt):
+    def capture(prompt, model=None):
         seen.append(prompt)
         return _reply(answer="답변입니다.")
 

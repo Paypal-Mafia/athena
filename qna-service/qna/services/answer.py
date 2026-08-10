@@ -17,6 +17,8 @@ import json
 import logging
 import os
 
+from qna.services.material import locate_evidence
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
@@ -239,34 +241,93 @@ def check_credentials(model=None):
         raise RuntimeError("GEMINI_API_KEY가 없습니다.")
 
 
-def _call_model(prompt):
-    """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다."""
-    text, _usage = call_model_raw(prompt)
+def _call_model(prompt, model=None):
+    """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다.
+
+    캐스케이드가 모델을 갈아끼우며 부르므로 model을 받는다 — 기본값을 두어
+    한 모델만 쓰는 호출부는 그대로다.
+    """
+    text, _usage = call_model_raw(prompt, model=model)
     return text
 
 
-def generate_answer(class_offering, question_text, week, pages=None, history=None):
-    """{"content", "evidence_page", "evidence_quote"} 또는 None.
+# ── 모델 캐스케이드 ──────────────────────────────────────────
+#
+# 빠른 모델을 먼저 쓰고, 근거가 성립하지 않을 때만 정확한 모델로 되묻는다.
+#
+# **왜 되는가.** 우리는 인용문이 원문에서 되찾아지는지 런타임에 공짜로 검증할
+# 수 있다 — LLM 심판이 아니라 문자열 매칭이라 결정적이고 비용이 0이다. 화면에
+# 근거를 칠하려고 만든 locate_evidence가 그대로 심판이 된다.
+#
+# **측정치가 이 설계를 가리켰다** (각 3회 평균):
+#
+#                     Mercury 2   Gemini flash-lite
+#     근거 페이지 정확도    100%        100%
+#     답변 정확도          92.6%       94.4%
+#     인용문 성립률        82.7%       98.7%   ← 여기서만 진다
+#     지연 p50           1,047ms     2,184ms
+#
+# Mercury가 못하는 건 "글자 그대로 옮기기" 하나뿐이고, 그게 우리가 검증할 수
+# 있는 유일한 것이다. 되묻는 비율이 약 17%라 기대 지연은 1,400ms대로 내려간다.
 
-    LLM 호출 실패는 예외를 밖으로 던지지 않는다. 프롬프트 구성 단계의 오류는
-    호출부 버그이므로 그대로 전파된다 — LLM 장애로 위장되면 디버깅이 안 된다.
+
+def cascade_models():
+    """시도할 모델 순서. 환경변수가 정한다 — 코드를 고치지 않고 실험한다.
+
+    QNA_FAST_MODEL을 비워두면 지금까지처럼 기본 모델 하나만 쓴다.
     """
-    if not os.environ.get("GEMINI_API_KEY"):
-        logger.info("GEMINI_API_KEY가 없어 답변을 생성하지 않는다.")
-        return None
+    careful = os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    fast = os.environ.get("QNA_FAST_MODEL")
+    return [fast, careful] if fast and fast != careful else [careful]
 
+
+def _accept(draft, verify_pages):
+    """이 답을 그대로 내보내도 되는가.
+
+    근거를 주장하지 않았으면 되묻지 않는다 — "자료에 없습니다"는 실패가 아니라
+    옳은 거절이고, 실측에서 두 모델 모두 100%였다. 되물으면 비용만 든다.
+    """
+    if not verify_pages:
+        return True                      # 검증할 원문이 없으면 심판이 없다
+    page = draft.get("evidence_page") or 0
+    quote = (draft.get("evidence_quote") or "").strip()
+    if not page or not quote:
+        return True
+    return bool(locate_evidence(verify_pages.get(page, ""), quote))
+
+
+def cascade(models, attempt, verify_pages):
+    """(채택한 답, 실제로 부른 모델 목록).
+
+    통과하는 답이 없으면 마지막 답이라도 쓴다 — 되묻기가 다 실패했다고 답을
+    버리면, 근거 없는 답보다 못한 무답이 된다.
+    """
+    last, used = None, []
+    for model in models:
+        used.append(model)
+        draft = attempt(model)
+        if draft is None:
+            continue
+        last = draft
+        if _accept(draft, verify_pages):
+            return draft, used
+    return last, used
+
+
+def _ask_once(class_offering, question_text, week, pages, history, model):
+    """모델 한 번 호출해 초안을 만든다. 실패하면 None."""
     prompt = build_prompt(class_offering, question_text, week, pages, history)
     try:
-        raw = _call_model(prompt)
+        raw = _call_model(prompt, model)
     except Exception:
-        logger.exception("답변 생성 실패 — 질문만 저장한다.")
+        logger.exception("답변 생성 실패 (%s) — 질문만 저장한다.", model)
         return None
 
     try:
         data = json.loads(raw)
     except (TypeError, ValueError):
         # 구조화 출력이 깨졌다. 반쪽 답변을 저장하느니 답변을 만들지 않는다.
-        logger.warning("모델 응답이 JSON이 아니다 — 답변을 만들지 않는다.")
+        logger.warning("모델 응답이 JSON이 아니다 (%s) — 답변을 만들지 않는다.", model)
         return None
     if not isinstance(data, dict):
         return None
@@ -274,12 +335,48 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     content = str(data.get("answer") or "").strip()
     if not content:
         return None
+    return {"content": content,
+            "evidence_page": data.get("evidence_page") or 0,
+            "evidence_quote": str(data.get("evidence_quote") or "").strip()}
 
-    page = data.get("evidence_page") or 0
-    quote = str(data.get("evidence_quote") or "").strip()
+
+def generate_answer(class_offering, question_text, week, pages=None, history=None,
+                    verify_pages=None):
+    """{"content", "evidence_page", "evidence_quote"} 또는 None.
+
+    pages는 프롬프트에 실을 텍스트(열 배치 판), verify_pages는 근거를 되찾을
+    기준 텍스트다. 둘이 다른 이유는 material.py 참조.
+
+    QNA_FAST_MODEL이 지정돼 있으면 그 모델로 먼저 묻고, 인용문이 원문에서
+    되찾아지지 않을 때만 기본 모델로 되묻는다. 지정하지 않으면 지금까지처럼
+    한 번만 부른다.
+
+    LLM 호출 실패는 예외를 밖으로 던지지 않는다. 프롬프트 구성 단계의 오류는
+    호출부 버그이므로 그대로 전파된다 — LLM 장애로 위장되면 디버깅이 안 된다.
+    """
+    models = cascade_models()
+    try:
+        for model in models:
+            check_credentials(model)
+    except RuntimeError as exc:
+        logger.info("%s — 답변을 생성하지 않는다.", exc)
+        return None
+
+    draft, used = cascade(
+        models,
+        lambda model: _ask_once(class_offering, question_text, week, pages,
+                                history, model),
+        verify_pages if verify_pages is not None else pages,
+    )
+    if len(used) > 1:
+        logger.info("근거가 성립하지 않아 되물었다: %s", " → ".join(used))
+    if not draft:
+        return None
+
+    page, quote = draft["evidence_page"], draft["evidence_quote"]
     # 자료에 없는 페이지를 가리키면 근거로 인정하지 않는다. 페이지 없는 인용문도
     # 화면에서 칠할 곳이 없으므로 함께 버린다.
     if not pages or page not in pages:
         page, quote = None, ""
 
-    return {"content": content, "evidence_page": page, "evidence_quote": quote}
+    return {"content": draft["content"], "evidence_page": page, "evidence_quote": quote}
