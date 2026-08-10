@@ -86,6 +86,25 @@ def make_pdf():
 
 
 @pytest.fixture(autouse=True)
+def _no_real_sejong(monkeypatch):
+    """테스트가 실제 세종대 로그인 페이지를 두드리지 못하게 막는다.
+
+    제품에서는 가입 시 세종대 확인이 기본으로 켜져 있다. 여기서 끄지 않으면 가입을
+    부르는 모든 테스트가 조용히 남의 학교 서버에 로그인을 시도한다 — 느린 것보다
+    무례한 게 문제다. 확인을 보려는 테스트는 QNA_SEJONG_AUTH=1로 켜고 _call_auth를
+    갈아끼운다(accounts/tests/test_signup_sejong.py).
+    """
+    from accounts.services import sejong_member
+
+    monkeypatch.setenv("QNA_SEJONG_AUTH", "0")
+
+    def _refuse(student_id, password):
+        raise AssertionError("테스트가 실제 세종대 사이트를 부르려 했다")
+
+    monkeypatch.setattr(sejong_member, "_call_auth", _refuse)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_llm(monkeypatch):
     """개발자 .env의 GEMINI_API_KEY가 테스트로 새어들지 않게 한다.
 

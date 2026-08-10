@@ -14,7 +14,9 @@ def test_signup_creates_account(client):
     }, format="json")
 
     assert response.status_code == 201
-    assert response.json() == {"student_id": "20211234", "name": "서현정"}
+    assert response.json() == {
+        "student_id": "20211234", "name": "서현정", "major": "", "sejong_verified": False,
+    }
 
 
 @pytest.mark.django_db
@@ -79,7 +81,9 @@ def test_me_returns_current_account(user):
     response = logged_in.get("/api/auth/me")
 
     assert response.status_code == 200
-    assert response.json() == {"student_id": "20211234", "name": "서현정"}
+    assert response.json() == {
+        "student_id": "20211234", "name": "서현정", "major": "", "sejong_verified": False,
+    }
 
 
 @pytest.mark.django_db
