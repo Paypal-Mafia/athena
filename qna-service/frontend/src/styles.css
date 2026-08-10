@@ -95,7 +95,12 @@ a:hover { color: var(--primary-hover); }
 .page-head { display: flex; justify-content: space-between; align-items: center; }
 
 .muted { color: var(--ink-2); font-size: 13px; }
-.caption { color: var(--muted); font-size: 12px; }
+/* .caption이 담는 문자열 중 하나가 "근거: 왼쪽 자료 N쪽"이다. 이 서비스에서 가장
+   중요한 한 줄인데 --muted(#9C9C9C)는 흰 배경 대비 2.75:1로 WCAG AA(4.5:1)를 못
+   넘긴다. 자료가 화면에 함께 있을 때는 형광펜이 진짜 근거라 괜찮지만, 하단 질문
+   목록과 모바일 1열에서는 이 캡션이 근거의 유일한 표식이 된다.
+   --ink-2(#6B6B6B, 5.33:1)는 이미 있는 토큰이라 색을 새로 늘리지 않는다. */
+.caption { color: var(--ink-2); font-size: 12px; }
 .overline {
   font-size: 11px;
   letter-spacing: 0.1em;

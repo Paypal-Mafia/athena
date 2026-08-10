@@ -138,6 +138,19 @@ describe("호버 토큰", () => {
     expect(contrast(base, hovered)).toBeGreaterThanOrEqual(FLOOR);
   });
 
+  it("본문·보조 글자색은 두 표면 위에서 WCAG AA(4.5:1)를 넘는다", () => {
+    // 근거 표시("근거: 왼쪽 자료 N쪽")가 .caption이고 .caption이 --ink-2를 쓴다.
+    // 여기가 무너지면 학생이 근거의 유일한 표식을 못 읽는다.
+    // --muted는 아직 2.75:1이다(.overline 전용). 알고 남겨둔 구멍이라 여기서 재지
+    // 않는다 — 고치려면 중성색 램프를 다시 짜야 하고 그건 사용자 결정이다.
+    for (const surface of ["--surface", "--bg"]) {
+      for (const ink of ["--ink", "--ink-2"]) {
+        expect(contrast(parseColor(declared[surface]), parseColor(declared[ink])))
+          .toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("고치기 전 값(--bg를 그대로 얹기)이라면 이 잣대에 걸린다", () => {
     // 잣대가 실제로 무언가를 걸러내는지 확인한다. 이게 없으면 위 단언이
     // 언제나 통과하는 장식일 수 있다.
