@@ -4,55 +4,379 @@
 안내와 달리 자유 질의응답이라, 수업 컨텍스트를 프롬프트에 넣고 모델이 직접
 답하게 한다.
 
+주차 강의자료가 있으면 **전문을 프롬프트에 넣는다.** 한 주차가 수천 자라
+검색·청킹이 필요한 크기가 아니고, 전문을 넣어야 모델이 근거 페이지를 스스로
+고를 수 있다. 답변과 함께 근거 페이지·인용문을 구조화 출력으로 받아, 화면이
+자료 위에 근거를 칠할 수 있게 한다.
+
 룰 기반 폴백은 만들지 않는다. 자유 질의응답은 정규식·사전 매칭으로 대체할
 방법이 없고, 억지 폴백은 틀린 답을 그럴듯하게 내놓아 오히려 해롭다. 키가
 없거나 호출이 실패하면 None을 돌려주고, 호출부가 Answer를 만들지 않는다.
 """
+import json
 import logging
 import os
+
+from qna.services.material import locate_evidence
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
 
+# 프롬프트에 싣는 이전 문답의 최대 개수. 자료만으로 이미 2,400 토큰이라
+# 이력이 쌓이는 만큼 응답이 느려지고 비용이 는다.
+MAX_HISTORY_TURNS = 6
 
-def build_prompt(class_offering, question_text, week):
-    return (
-        f"'{class_offering.name}' 수업({class_offering.professor} 교수, "
-        f"{class_offering.dept} 개설, {week}주차)을 듣는 학생의 질문에 답하세요. "
-        f"확실하지 않으면 모른다고 답하고 추측하지 마세요.\n\n"
-        f"질문: {question_text}"
-    )
+# 답변·근거를 한 번에 받는다. 근거가 없으면 page 0 / quote 빈 문자열로 온다.
+RESPONSE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "answer": {"type": "STRING", "description": "학생에게 보여줄 답변"},
+        "evidence_page": {"type": "INTEGER", "description": "근거가 있는 페이지 번호. 없으면 0"},
+        "evidence_quote": {
+            "type": "STRING",
+            "description": "자료에서 연속으로 이어진 한 구간을 그대로 복사한 60자 이내 문장",
+        },
+    },
+    "required": ["answer", "evidence_page", "evidence_quote"],
+}
+
+# 이 규칙이 없으면 모델이 자료의 떨어진 두 곳을 이어붙여 인용한다. 그러면 그
+# 인용문이 자료 어디에도 없어서 하이라이트가 실패한다 — 실측에서 성립률이
+# 3건 중 1건까지 떨어졌고, 이 문구를 넣은 뒤 6건 중 6건이 됐다.
+_QUOTE_RULES = (
+    "evidence_quote 규칙 (엄격히 지킬 것):\n"
+    "- 반드시 === 강의자료 === 블록의 텍스트에서 그대로 복사한다. 다른 데서 읽은 "
+    "글자를 옮겨 적지 않는다.\n"
+    "- 자료에서 연속으로 이어진 한 구간만 복사한다. 떨어진 두 곳을 이어붙이지 않는다.\n"
+    "- 자료에 적힌 글자를 그대로 옮긴다. 요약·재구성·표기 수정·항목 병합을 하지 않는다.\n"
+    "- 60자 이내로, 질문에 가장 직접적으로 답하는 한 문장을 고른다.\n"
+    "- 자료에 근거가 없으면 evidence_page를 0, evidence_quote를 빈 문자열로 둔다.\n"
+)
 
 
-def _call_model(prompt):
-    """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다."""
-    from google import genai
+def _history_block(history):
+    """이전 문답을 시간순으로 적은 블록. 이력이 없으면 빈 문자열.
 
-    client = genai.Client(
-        api_key=os.environ["GEMINI_API_KEY"],
-        http_options={"timeout": 30_000},  # ms — 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다
-    )
-    response = client.models.generate_content(
-        model=os.environ.get("QNA_MODEL", DEFAULT_MODEL),
-        contents=prompt,
-    )
-    return response.text or ""
-
-
-def generate_answer(class_offering, question_text, week):
-    """답변 문자열 또는 None. LLM 호출 실패는 예외를 밖으로 던지지 않는다.
-
-    프롬프트 구성 단계의 오류는 호출부 버그이므로 그대로 전파된다 —
-    LLM 장애로 위장되면 디버깅이 안 된다.
+    후속 질문("그럼 왜 O(n)이야?")은 앞 문답 없이는 뜻이 통하지 않는다. 다만
+    자료만으로도 이미 2,400 토큰이라 이력을 무한정 넣으면 프롬프트가 커지고
+    응답이 느려진다 — 최근 MAX_HISTORY_TURNS턴만 싣는다.
     """
-    if not os.environ.get("GEMINI_API_KEY"):
-        logger.info("GEMINI_API_KEY가 없어 답변을 생성하지 않는다.")
-        return None
-    prompt = build_prompt(class_offering, question_text, week)
+    if not history:
+        return ""
+    recent = list(history)[-MAX_HISTORY_TURNS:]
+    turns = "\n".join(f"학생: {question}\n답변: {answer}" for question, answer in recent)
+    return (
+        "아래는 같은 수업에서 방금까지 주고받은 이전 대화입니다. "
+        "지금 질문이 이 맥락을 이어받을 수 있습니다.\n\n"
+        f"=== 이전 대화 ===\n{turns}\n=== 끝 ===\n\n"
+    )
+
+
+# ── 프롬프트 계층 ────────────────────────────────────────────
+#
+# Gemini는 prefix 캐시라, 앞쪽이 조금만 바뀌면 그 아래 전체가 무효가 된다.
+# 그래서 **변경 주기가 느린 것부터** 쌓는다. 실측(30문항)에서 6주차 자료는
+# 프롬프트의 65%가 캐시로 덮였고, 5주차는 최소 토큰 문턱 아래라 0%였다.
+#
+#   global   전역     인용 규칙·출력 형식. 서비스가 사는 동안 거의 안 변한다
+#   class    수업     과목·교수·학과
+#   week     주차     주차 번호 + 강의자료 전문 (가장 크다)
+#   ───────────────── 여기까지가 캐시 대상 ─────────────────
+#   history  턴       이전 대화 (6턴 상한 때문에 매 턴 통째로 바뀐다)
+#   question 매 요청  지금 질문
+#
+# 계층을 지키는 일은 사람의 규율이 아니라 테스트가 한다(test_prompt_layers.py).
+# 앞으로 할루시네이션을 잡으려고 문구를 더할 때, 어느 계층에 넣을지 정하지
+# 않으면 테스트가 막는다 — 캐시는 조용히 깨지고, 깨진 걸 나중에 알면 비싸다.
+
+_GLOBAL_LAYER = (
+    "대학 수업의 강의자료에 근거해 학생의 질문에 답하세요. "
+    "확실하지 않으면 모른다고 답하고 추측하지 마세요.\n\n"
+    + _QUOTE_RULES + "\n"
+)
+
+
+def _class_layer(class_offering):
+    return (f"수업: '{class_offering.name}' ({class_offering.professor} 교수, "
+            f"{class_offering.dept} 개설)\n\n")
+
+
+def _week_layer(week, pages):
+    head = f"진도: {week}주차\n\n"
+    if not pages:
+        return head
+    material = "\n\n".join(f"[p.{number}]\n{text}"
+                           for number, text in sorted(pages.items()) if text)
+    return (head
+            + "아래는 이 주차의 강의자료 전문입니다. 반드시 이 자료에 근거해 답하고, "
+              "자료에 없는 내용은 모른다고 답하세요.\n\n"
+            + f"=== 강의자료 ===\n{material}\n=== 끝 ===\n\n")
+
+
+def prompt_layers(class_offering, question_text, week, pages=None, history=None):
+    """[(계층 이름, 텍스트)] — 변경 주기가 느린 것부터."""
+    return [
+        ("global", _GLOBAL_LAYER),
+        ("class", _class_layer(class_offering)),
+        ("week", _week_layer(week, pages)),
+        ("history", _history_block(history)),
+        ("question", f"질문: {question_text}"),
+    ]
+
+
+CACHEABLE_LAYERS = ("global", "class", "week")
+
+
+def cacheable_prefix(class_offering, week, pages=None):
+    """캐시로 덮을 수 있는 앞부분. 질문이 무엇이든 글자까지 같아야 한다."""
+    return "".join(text for name, text in
+                   prompt_layers(class_offering, "", week, pages)
+                   if name in CACHEABLE_LAYERS)
+
+
+def build_prompt(class_offering, question_text, week, pages=None, history=None):
+    return "".join(text for _, text in
+                   prompt_layers(class_offering, question_text, week, pages, history))
+
+
+def build_contents(class_offering, question_text, week, pages=None, history=None, pdf=None):
+    """[(종류, 내용)] — 종류는 "text" 또는 "pdf". SDK 타입은 호출부에서 만든다.
+
+    PDF 원본을 함께 실으면 텍스트 추출이 잃어버린 것을 모델이 볼 수 있다:
+    의사코드의 ← ≥ 같은 기호, 표의 행·열 구조. 실측에서 원문 ⌊i/2⌋가 'i/2'로
+    뭉개져 모델이 틀린 답을 낸 자리가 정확히 이것이다.
+
+    **텍스트를 빼지 않는다.** 근거 하이라이트가 추출된 텍스트 좌표 위에서
+    동작하기 때문이다. 이해는 이미지로, 인용은 텍스트로 나눈다 — 인용 규칙에
+    "=== 강의자료 === 블록에서 그대로 복사한다"를 못 박아 둔 이유다.
+
+    **PDF는 주차 계층 자리에 들어간다.** 주차 단위로 고정이라 캐시 대상이고,
+    이력·질문 뒤로 밀리면 캐시에서 빠진다.
+    """
+    layers = prompt_layers(class_offering, question_text, week, pages, history)
+    if not pdf:
+        return [("text", "".join(text for _, text in layers))]
+
+    cut = [name for name, _ in layers].index("week") + 1
+    return [
+        ("text", "".join(text for _, text in layers[:cut])),
+        ("pdf", pdf),
+        ("text", "".join(text for _, text in layers[cut:])),
+    ]
+
+
+def extract_usage(response):
+    """{prompt_tokens, cached_tokens, output_tokens}.
+
+    평가(계획 A)의 토큰 지표와 캐시 관측(계획 B)의 hit ratio가 둘 다 여기서
+    나온다. SDK가 필드를 안 채워 보내는 경우가 있어 없으면 0으로 둔다 —
+    관측이 본 기능을 터뜨리면 안 된다. 캐시를 안 쓰는 지금은 cached_tokens가
+    0이고, 그 0이 곧 계획 B의 before 값이다.
+    """
+    meta = getattr(response, "usage_metadata", None)
+    return {
+        "prompt_tokens": getattr(meta, "prompt_token_count", 0) or 0,
+        "cached_tokens": getattr(meta, "cached_content_token_count", 0) or 0,
+        "output_tokens": getattr(meta, "candidates_token_count", 0) or 0,
+    }
+
+
+def call_contents_raw(contents, model=None, timeout_ms=60_000):
+    """(응답 텍스트, usage). 이 함수가 LLM과 닿는 유일한 지점이다.
+
+    contents는 [(종류, 내용)] — build_contents가 만든 모양. PDF가 섞여 있으면
+    파트로 나눠 보낸다. 자료 원본까지 실으면 요청이 커져서 기본 제한시간을
+    답변 경로(30초)보다 넉넉히 잡는다.
+
+    모델 이름만 보고 업체를 고른다. 여기가 유일한 갈림길이라, 다른 생성 방식을
+    재볼 때(계획 D — diffusion LM) 나머지 코드는 건드리지 않는다.
+    """
+    from google import genai
+    from google.genai import types
+
+    from qna.services import mercury
+
+    model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    if mercury.handles(model):
+        return mercury.call_contents(contents, model, timeout_ms=timeout_ms)
+
+    parts = []
+    for kind, payload in contents:
+        if kind == "pdf":
+            parts.append(types.Part.from_bytes(data=payload, mime_type="application/pdf"))
+        else:
+            parts.append(types.Part(text=payload))
+
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
+                          http_options={"timeout": timeout_ms})
+    response = client.models.generate_content(
+        model=model,
+        contents=parts,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=RESPONSE_SCHEMA,
+        ),
+    )
+    return response.text or "", extract_usage(response)
+
+
+def call_model_raw(prompt, model=None):
+    """텍스트 하나만 보내는 경우. 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다."""
+    return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000)
+
+
+def check_credentials(model=None):
+    """이 모델을 부를 자격이 있는가. 없으면 RuntimeError.
+
+    30문항을 다 태우고 나서 "키가 없습니다"를 30번 보는 건 낭비다. 어느 업체
+    키가 필요한지는 모델 이름이 정하므로, 부르는 쪽은 여기만 물으면 된다.
+    """
+    from qna.services import mercury
+
+    model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    if mercury.handles(model):
+        mercury.check_credentials()
+    elif not os.environ.get("GEMINI_API_KEY"):
+        raise RuntimeError("GEMINI_API_KEY가 없습니다.")
+
+
+def _call_model(prompt, model=None):
+    """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다.
+
+    캐스케이드가 모델을 갈아끼우며 부르므로 model을 받는다 — 기본값을 두어
+    한 모델만 쓰는 호출부는 그대로다.
+    """
+    text, _usage = call_model_raw(prompt, model=model)
+    return text
+
+
+# ── 모델 캐스케이드 ──────────────────────────────────────────
+#
+# 빠른 모델을 먼저 쓰고, 근거가 성립하지 않을 때만 정확한 모델로 되묻는다.
+#
+# **왜 되는가.** 우리는 인용문이 원문에서 되찾아지는지 런타임에 공짜로 검증할
+# 수 있다 — LLM 심판이 아니라 문자열 매칭이라 결정적이고 비용이 0이다. 화면에
+# 근거를 칠하려고 만든 locate_evidence가 그대로 심판이 된다.
+#
+# **측정치가 이 설계를 가리켰다** (각 3회 평균):
+#
+#                     Mercury 2   Gemini flash-lite
+#     근거 페이지 정확도    100%        100%
+#     답변 정확도          92.6%       94.4%
+#     인용문 성립률        82.7%       98.7%   ← 여기서만 진다
+#     지연 p50           1,047ms     2,184ms
+#
+# Mercury가 못하는 건 "글자 그대로 옮기기" 하나뿐이고, 그게 우리가 검증할 수
+# 있는 유일한 것이다. 되묻는 비율이 약 17%라 기대 지연은 1,400ms대로 내려간다.
+
+
+def cascade_models():
+    """시도할 모델 순서. 환경변수가 정한다 — 코드를 고치지 않고 실험한다.
+
+    QNA_FAST_MODEL을 비워두면 지금까지처럼 기본 모델 하나만 쓴다.
+    """
+    careful = os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    fast = os.environ.get("QNA_FAST_MODEL")
+    return [fast, careful] if fast and fast != careful else [careful]
+
+
+def _accept(draft, verify_pages):
+    """이 답을 그대로 내보내도 되는가.
+
+    근거를 주장하지 않았으면 되묻지 않는다 — "자료에 없습니다"는 실패가 아니라
+    옳은 거절이고, 실측에서 두 모델 모두 100%였다. 되물으면 비용만 든다.
+    """
+    if not verify_pages:
+        return True                      # 검증할 원문이 없으면 심판이 없다
+    page = draft.get("evidence_page") or 0
+    quote = (draft.get("evidence_quote") or "").strip()
+    if not page or not quote:
+        return True
+    return bool(locate_evidence(verify_pages.get(page, ""), quote))
+
+
+def cascade(models, attempt, verify_pages):
+    """(채택한 답, 실제로 부른 모델 목록).
+
+    통과하는 답이 없으면 마지막 답이라도 쓴다 — 되묻기가 다 실패했다고 답을
+    버리면, 근거 없는 답보다 못한 무답이 된다.
+    """
+    last, used = None, []
+    for model in models:
+        used.append(model)
+        draft = attempt(model)
+        if draft is None:
+            continue
+        last = draft
+        if _accept(draft, verify_pages):
+            return draft, used
+    return last, used
+
+
+def _ask_once(class_offering, question_text, week, pages, history, model):
+    """모델 한 번 호출해 초안을 만든다. 실패하면 None."""
+    prompt = build_prompt(class_offering, question_text, week, pages, history)
     try:
-        text = _call_model(prompt)
+        raw = _call_model(prompt, model)
     except Exception:
-        logger.exception("답변 생성 실패 — 질문만 저장한다.")
+        logger.exception("답변 생성 실패 (%s) — 질문만 저장한다.", model)
         return None
-    return text.strip() or None
+
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        # 구조화 출력이 깨졌다. 반쪽 답변을 저장하느니 답변을 만들지 않는다.
+        logger.warning("모델 응답이 JSON이 아니다 (%s) — 답변을 만들지 않는다.", model)
+        return None
+    if not isinstance(data, dict):
+        return None
+
+    content = str(data.get("answer") or "").strip()
+    if not content:
+        return None
+    return {"content": content,
+            "evidence_page": data.get("evidence_page") or 0,
+            "evidence_quote": str(data.get("evidence_quote") or "").strip()}
+
+
+def generate_answer(class_offering, question_text, week, pages=None, history=None,
+                    verify_pages=None):
+    """{"content", "evidence_page", "evidence_quote"} 또는 None.
+
+    pages는 프롬프트에 실을 텍스트(열 배치 판), verify_pages는 근거를 되찾을
+    기준 텍스트다. 둘이 다른 이유는 material.py 참조.
+
+    QNA_FAST_MODEL이 지정돼 있으면 그 모델로 먼저 묻고, 인용문이 원문에서
+    되찾아지지 않을 때만 기본 모델로 되묻는다. 지정하지 않으면 지금까지처럼
+    한 번만 부른다.
+
+    LLM 호출 실패는 예외를 밖으로 던지지 않는다. 프롬프트 구성 단계의 오류는
+    호출부 버그이므로 그대로 전파된다 — LLM 장애로 위장되면 디버깅이 안 된다.
+    """
+    models = cascade_models()
+    try:
+        for model in models:
+            check_credentials(model)
+    except RuntimeError as exc:
+        logger.info("%s — 답변을 생성하지 않는다.", exc)
+        return None
+
+    draft, used = cascade(
+        models,
+        lambda model: _ask_once(class_offering, question_text, week, pages,
+                                history, model),
+        verify_pages if verify_pages is not None else pages,
+    )
+    if len(used) > 1:
+        logger.info("근거가 성립하지 않아 되물었다: %s", " → ".join(used))
+    if not draft:
+        return None
+
+    page, quote = draft["evidence_page"], draft["evidence_quote"]
+    # 자료에 없는 페이지를 가리키면 근거로 인정하지 않는다. 페이지 없는 인용문도
+    # 화면에서 칠할 곳이 없으므로 함께 버린다.
+    if not pages or page not in pages:
+        page, quote = None, ""
+
+    return {"content": draft["content"], "evidence_page": page, "evidence_quote": quote}

@@ -1,0 +1,51 @@
+/* pdf.js 텍스트 레이어 — 캔버스 위에 얹히는 "보이지 않는" 글자층.
+ *
+ * pdf.js는 위치·크기만 style 속성에 박아 주고 색은 CSS에 맡긴다. 그래서 이
+ * 파일이 없으면 글자가 까맣게 그려져 슬라이드 그림 위에 겹쳐 보인다.
+ * 위치 계산은 --total-scale-factor 변수를 읽어서 하므로(뷰어가 render 전에
+ * 컨테이너에 심는다) 그 변수를 지우면 글자가 좌상단에 뭉친다.
+ *
+ * 앱 전역 styles.css에 넣지 않고 이 파일로 분리한 이유는 이 규칙들이 pdf.js
+ * 마크업 전용이고 Genesis 디자인 토큰과 무관하기 때문이다.
+ */
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 1;
+}
+
+.pdf-text-layer span,
+.pdf-text-layer br {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0 0;
+  cursor: text;
+}
+
+/* pdf.js가 자기 계산으로 넣는 보정용 span. 색이 새면 글자가 두 번 보인다. */
+.pdf-text-layer .endOfContent {
+  position: absolute;
+  inset: 100% 0 0;
+  display: block;
+  user-select: none;
+}
+
+/* 근거 강조 — 글자는 계속 투명하고 배경만 칠한다. 캔버스에 이미 진짜 글자가
+ * 그려져 있으므로, 배경만 얹어야 원본 위에 형광펜을 그은 것처럼 보인다. */
+.pdf-text-layer mark {
+  color: transparent;
+  background: rgba(250, 204, 21, 0.45);
+  border-radius: 2px;
+  padding: 0;
+}
+
+.pdf-text-layer ::selection {
+  background: rgba(99, 102, 241, 0.3);
+}

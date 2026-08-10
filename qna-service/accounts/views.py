@@ -38,3 +38,10 @@ class LogoutView(APIView):
     def post(self, request):
         logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(APIView):
+    """새로고침 후 프론트가 세션 유무를 확인하는 용도. 미로그인이면 DRF 기본 403."""
+
+    def get(self, request):
+        return Response(_account_payload(request.user))

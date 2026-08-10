@@ -69,3 +69,22 @@ def test_csrf_flow_like_a_real_browser(user):
     token = login.cookies["csrftoken"].value
     logout = client.post("/api/auth/logout", HTTP_X_CSRFTOKEN=token)
     assert logout.status_code == 204
+
+
+@pytest.mark.django_db
+def test_me_returns_current_account(user):
+    logged_in = APIClient()
+    logged_in.force_authenticate(user=user)
+
+    response = logged_in.get("/api/auth/me")
+
+    assert response.status_code == 200
+    assert response.json() == {"student_id": "20211234", "name": "서현정"}
+
+
+@pytest.mark.django_db
+def test_me_requires_login(client):
+    """비로그인 요청은 401이어야 한다 — 403은 권한 거부(PermissionDenied)의 몫이다."""
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401

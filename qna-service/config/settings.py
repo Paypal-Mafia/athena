@@ -6,6 +6,8 @@ import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from config.settings_helpers import trusted_csrf_origins
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
@@ -23,7 +25,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "corsheaders",
     "rest_framework",
     "accounts",
     "classes",
@@ -31,9 +32,6 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    # CORS 미들웨어는 응답을 만들어낼 수 있는 다른 미들웨어(Common/WhiteNoise)보다 앞에 있어야
-    # 그 응답에도 CORS 헤더가 붙는다.
-    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -49,7 +47,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
-    "DIRS": [],
+    "DIRS": [BASE_DIR / "frontend" / "dist"],
     "APP_DIRS": True,
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
@@ -77,10 +75,17 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # SessionAuthentication은 WWW-Authenticate 헤더가 없어 DRF가 인증 실패를
+    # 403으로 내려준다. 그 상태코드만 401로 정정해, 진짜 권한 거부
+    # (PermissionDenied, 예: 수강 미등록)의 403과 구분되게 한다.
+    # 자세한 이유는 config/exception_handler.py 참고.
+    "EXCEPTION_HANDLER": "config.exception_handler.custom_exception_handler",
 }
 
 # "현재 학기"는 이 값 하나로만 정의한다. 날짜로 추론하지 않는다.
 CURRENT_SEMESTER = (2026, "2학기")
+# 세종대 공식 학사일정(sejong.ac.kr 학사일정, 09.01 "2학기 개강") 확인값.
+# 주차 계산의 기준점이므로 학기가 바뀌면 반드시 학사일정을 다시 확인하고 추가한다.
 SEMESTER_START = {(2026, "2학기"): date(2026, 9, 1)}
 
 LANGUAGE_CODE = "ko-kr"
@@ -90,9 +95,13 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Vite 빌드 산출물. 로컬에서 빌드한 적 없으면 폴더가 없다 — 그때는 빈 목록.
+STATICFILES_DIRS = [d for d in [BASE_DIR / "frontend" / "dist"] if d.exists()]
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    # Vite가 이미 파일명에 콘텐츠 해시를 박으므로 Manifest 스토리지는 불필요 —
+    # gzip/brotli 압축본만 만들어 서빙한다.
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -101,18 +110,10 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # DEBUG가 아니라 실제 Railway 배포 여부로 게이트 — 그래야 로컬/테스트에서 DJANGO_DEBUG를 안 켜도
 # (예: CI가 기본값 False로 pytest를 돌려도) http 테스트 요청이 https로 리다이렉트되지 않는다.
 SECURE_SSL_REDIRECT = bool(os.environ.get("RAILWAY_ENVIRONMENT_NAME"))
-CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+CSRF_TRUSTED_ORIGINS = trusted_csrf_origins(os.environ.get("CSRF_TRUSTED_ORIGINS", ""), DEBUG)
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
-
-# --- CORS (프론트: Vercel / 백엔드: Railway — 서로 다른 오리진) -----------------------------
-# 세션 쿠키 기반 인증(SessionAuthentication)이라 와일드카드 오리진을 못 쓴다: 브라우저가
-# Access-Control-Allow-Origin: * 와 credentials(쿠키 전송)를 같이 허용하지 않기 때문에,
-# 반드시 Vercel 도메인을 명시적으로 CORS_ALLOWED_ORIGINS에 넣어야 한다.
-CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o]
-CORS_ALLOW_CREDENTIALS = True
-
-# 로그인 세션 쿠키·CSRF 쿠키를 크로스 사이트(vercel.app -> railway.app)로 보내려면 SameSite=None
-# 이 필요하다 (SameSite=None은 Secure 쿠키에서만 허용되므로 DEBUG=False일 때만 적용).
-SESSION_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
-CSRF_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
+# 프론트와 백엔드가 같은 오리진이다(Django가 Vite 빌드를 직접 서빙 — Dockerfile.qna).
+# 그래서 CORS도, SameSite=None 크로스사이트 쿠키도 필요 없다. 기본값 Lax가 CSRF 방어에
+# 더 안전하고, 서드파티 쿠키를 막는 브라우저(사파리 기본, 파이어폭스)에서도 로그인이 살아 있다.
+# 프론트를 별도 도메인으로 분리하게 되면 그때 CORS와 SameSite=None을 함께 들여와야 한다.

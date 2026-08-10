@@ -43,6 +43,48 @@ def enrollment(user, offering):
     return Enrollment.objects.create(user=user, class_offering=offering)
 
 
+@pytest.fixture
+def make_pdf():
+    """각 페이지에 한 줄씩 넣은 최소 PDF 바이트를 만드는 함수 (ASCII만).
+
+    실제 강의자료는 교수 저작물이라 레포에 넣지 않는다. 의존성 없이 바이트로
+    조립해 추출 경로를 시험한다.
+    """
+
+    def build(lines):
+        objects = [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            f"<< /Type /Pages /Kids "
+            f"[{' '.join(f'{3 + i * 2} 0 R' for i in range(len(lines)))}] "
+            f"/Count {len(lines)} >>".encode(),
+        ]
+        font_ref = 3 + len(lines) * 2
+        for i, text in enumerate(lines):
+            objects.append(
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] "
+                f"/Resources << /Font << /F1 {font_ref} 0 R >> >> "
+                f"/Contents {4 + i * 2} 0 R >>".encode()
+            )
+            stream = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode("latin-1")
+            objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
+        objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+
+        out = bytearray(b"%PDF-1.4\n")
+        offsets = []
+        for n, body in enumerate(objects, start=1):
+            offsets.append(len(out))
+            out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+        xref_at = len(out)
+        out += b"xref\n0 %d\n" % (len(objects) + 1) + b"0000000000 65535 f \n"
+        for off in offsets:
+            out += b"%010d 00000 n \n" % off
+        out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+            len(objects) + 1, xref_at)
+        return bytes(out)
+
+    return build
+
+
 @pytest.fixture(autouse=True)
 def _no_real_llm(monkeypatch):
     """개발자 .env의 GEMINI_API_KEY가 테스트로 새어들지 않게 한다.
