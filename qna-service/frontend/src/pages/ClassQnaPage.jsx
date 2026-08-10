@@ -208,14 +208,28 @@ export default function ClassQnaPage() {
           </section>
         </div>
 
-        <span className="overline">이 수업의 질문</span>
-        {page && page.count === 0 && questions.length === 0
-          ? <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
-          : <div className="card class-questions">
+        {/* 이 목록은 작업 공간 아래에 늘 펼쳐져 있어서, 스크롤을 내리면 화면이
+            통째로 지난 문답에 잡아먹혔다. 선배 기록을 접은 것과 같은 이유로
+            접어 둔다(D-35) — 다만 몇 건인지는 접힌 채로도 보여야 펼칠 이유를 안다.
+            비어 있으면 토글을 아예 그리지 않는다. 영영 빈 토글은 자리만 먹는다. */}
+        {page && page.count === 0 && questions.length === 0 ? (
+          <>
+            <span className="overline">이 수업의 질문</span>
+            <p className="muted">아직 질문이 없어요. 첫 질문을 남겨보세요.</p>
+          </>
+        ) : (
+          <details className="card class-questions past-toggle">
+            <summary>
+              <span className="overline">이 수업의 질문</span>
+              <span className="caption">{page?.count ?? questions.length}건</span>
+            </summary>
+            <div className="class-questions-body">
               <QuestionList questions={questions} onSelect={showEvidence} />
-            </div>}
-        {page?.next && (
-          <p><button type="button" className="btn btn-sm" onClick={loadMore}>더 보기</button></p>
+              {page?.next && (
+                <p><button type="button" className="btn btn-sm" onClick={loadMore}>더 보기</button></p>
+              )}
+            </div>
+          </details>
         )}
       </main>
     </>

@@ -303,6 +303,10 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
   overflow-y: auto;
   border-top: 1px solid var(--line);
 }
+/* 하단 "이 수업의 질문"도 같은 토글을 쓴다. 다만 여기는 화면 높이에 묶여 있지
+   않으므로 안쪽 스크롤(34vh)을 걸지 않는다 — 펼쳤으면 다 보이는 게 맞다. */
+.class-questions-body { border-top: 1px solid var(--line); }
+.class-questions-body > p:last-child { padding: 0 16px 12px; margin: 12px 0 0; }
 .list-compact .qa-item { padding: 7px 0; }
 .list-compact .q { font-size: 14px; font-weight: 400; }
 
