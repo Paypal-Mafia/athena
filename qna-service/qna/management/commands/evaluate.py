@@ -99,6 +99,12 @@ class Command(BaseCommand):
                 pdfs[week] = bytes(material.original_pdf)
 
         model = options.get("model") or answer_service.DEFAULT_MODEL
+        # 자료 확인과 같은 원칙 — 반쯤 돌다 멈추면 시간과 할당량만 쓰고 결과는 못 쓴다.
+        try:
+            answer_service.check_credentials(model)
+        except RuntimeError as exc:
+            raise CommandError(str(exc))
+
         mode = "자료 원본 동봉" if options.get("with_pdf") else "텍스트만"
         self.stdout.write(f"{suite['name']} · {len(cases)}문항 · {model} · {mode}\n")
 

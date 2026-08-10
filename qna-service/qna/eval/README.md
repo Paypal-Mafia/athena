@@ -18,6 +18,9 @@ python manage.py evaluate ... --with-pdf --label pdf
 
 # 다른 모델로 같은 세트를 비교
 python manage.py evaluate ... --model gemini-3.6-flash --label flash
+
+# diffusion 언어 모델(Mercury)과 비교 — 모델 이름만 보고 업체를 고른다
+INCEPTION_API_KEY=... python manage.py evaluate ... --model mercury-2 --label diffusion
 ```
 
 결과는 `eval-results/<세트>-<label>.json`에 남는다. **이 파일들은 커밋하지 않는다** —
@@ -68,3 +71,29 @@ python manage.py evaluate ... --model gemini-3.6-flash --label flash
 - **좋은 `visual` 문항은 "추출이 깨졌고 동시에 모델이 상식으로 못 메우는 것"이다.**
   알고리즘 내용은 모델이 이미 안다. 표에서 어느 열이 어느 작업인지 같은,
   이 자료에만 있는 것이라야 추출 품질을 가른다.
+
+## diffusion 언어 모델 비교 (계획 D)
+
+`mercury`로 시작하는 모델은 Gemini가 아니라 Inception Labs로 나간다. 갈림길은
+`answer.call_contents_raw` 한 곳뿐이라 나머지 코드는 업체를 모른다.
+
+Gemini에는 diffusion LM이 없다 — 이 키로 보이는 모델 58종 전체를 훑어 확인했다.
+Mercury가 상용으로 굴러가는 유일한 dLLM이고 API가 OpenAI 호환이다. 키는
+[platform.inceptionlabs.ai](https://platform.inceptionlabs.ai/)에서 받는다
+(가입 시 무료 크레딧 1,000만 토큰 · 30일 · 카드 불필요. 30문항 한 번이 약 18만
+토큰이라 반복 측정까지 넉넉하다).
+
+**재려는 건 속도가 아니라 인용 정확도다.** 병렬 디코딩이 "자료의 한 구간을 글자
+그대로 옮기기"에 유리한지 불리한지 알려진 바가 없고, 우리 근거 성립률이 거기
+걸려 있다. **판정 기준을 미리 못 박는다 — 성립률이 지금보다 떨어지면 속도가
+얼마든 채택하지 않는다.**
+
+넘어야 할 관문 셋. 키가 생기면 이 순서로 확인한다.
+
+1. **구조화 출력** — `response_format: json_schema`가 우리 스키마를 받아주는가.
+   안 되면 파싱부터 무너지므로 **즉시 탈락**이다.
+2. **원문 복사 정확도** — 근거 성립률로 판정한다.
+3. **6천 토큰 입력** — 자료를 못 넣으면 이 서비스가 아니다.
+
+`--with-pdf`는 이 경로에서 안 된다. 조용히 텍스트만 보내면 결과 파일에 "자료
+원본 동봉"으로 기록돼 비교가 거짓이 되므로, 크게 터뜨린다.

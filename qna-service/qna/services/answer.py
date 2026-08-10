@@ -186,9 +186,18 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000):
     contents는 [(종류, 내용)] — build_contents가 만든 모양. PDF가 섞여 있으면
     파트로 나눠 보낸다. 자료 원본까지 실으면 요청이 커져서 기본 제한시간을
     답변 경로(30초)보다 넉넉히 잡는다.
+
+    모델 이름만 보고 업체를 고른다. 여기가 유일한 갈림길이라, 다른 생성 방식을
+    재볼 때(계획 D — diffusion LM) 나머지 코드는 건드리지 않는다.
     """
     from google import genai
     from google.genai import types
+
+    from qna.services import mercury
+
+    model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    if mercury.handles(model):
+        return mercury.call_contents(contents, model, timeout_ms=timeout_ms)
 
     parts = []
     for kind, payload in contents:
@@ -200,7 +209,7 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000):
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
                           http_options={"timeout": timeout_ms})
     response = client.models.generate_content(
-        model=model or os.environ.get("QNA_MODEL", DEFAULT_MODEL),
+        model=model,
         contents=parts,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -213,6 +222,21 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000):
 def call_model_raw(prompt, model=None):
     """텍스트 하나만 보내는 경우. 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다."""
     return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000)
+
+
+def check_credentials(model=None):
+    """이 모델을 부를 자격이 있는가. 없으면 RuntimeError.
+
+    30문항을 다 태우고 나서 "키가 없습니다"를 30번 보는 건 낭비다. 어느 업체
+    키가 필요한지는 모델 이름이 정하므로, 부르는 쪽은 여기만 물으면 된다.
+    """
+    from qna.services import mercury
+
+    model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
+    if mercury.handles(model):
+        mercury.check_credentials()
+    elif not os.environ.get("GEMINI_API_KEY"):
+        raise RuntimeError("GEMINI_API_KEY가 없습니다.")
 
 
 def _call_model(prompt):

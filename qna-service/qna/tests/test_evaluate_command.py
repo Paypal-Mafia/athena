@@ -49,6 +49,8 @@ def fake_call(contents, model=None, timeout_ms=None):
 
 
 def run(monkeypatch, suite_file, offering, user, tmp_path, **extra):
+    # 모델 호출은 갈아끼우지만, 실행기는 시작 전에 키가 있는지부터 본다.
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setattr("qna.services.answer.call_contents_raw", fake_call)
     out = tmp_path / "result.json"
     call_command("evaluate", set=suite_file, class_id=offering.id,
@@ -92,6 +94,16 @@ def test_자료가_없는_주차가_있으면_시작도_안_한다(
                      owner=user.username, out=str(tmp_path / "x.json"))
 
 
+def test_키가_없는_업체_모델은_시작도_안_한다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    """30문항을 다 태우고 나서 '키가 없습니다'를 30번 보면 시간과 할당량만 쓴다."""
+    monkeypatch.delenv("INCEPTION_API_KEY", raising=False)
+    with pytest.raises(CommandError, match="INCEPTION_API_KEY"):
+        call_command("evaluate", set=suite_file, class_id=offering.id,
+                     owner=user.username, out=str(tmp_path / "x.json"),
+                     model="mercury-2")
+
+
 def test_PDF_원본이_없으면_멀티모달로_돌리지_않는다(
         monkeypatch, suite_file, offering, user, material, tmp_path):
     """텍스트만 보내놓고 '자료 원본 동봉'으로 기록되면 비교가 거짓이 된다."""
@@ -112,6 +124,7 @@ def test_멀티모달로_돌리면_PDF가_실려_나간다(
         seen.append([kind for kind, _ in contents])
         return fake_call(contents, model)
 
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setattr("qna.services.answer.call_contents_raw", spy)
     out = tmp_path / "r.json"
     call_command("evaluate", set=suite_file, class_id=offering.id, owner=user.username,
