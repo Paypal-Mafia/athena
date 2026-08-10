@@ -163,7 +163,11 @@ describe("MaterialViewer — PDF 원본", () => {
     });
 
     expect(screen.getByText("자료를 불러오는 중…")).toBeInTheDocument();
-    await waitFor(() => expect(fakePdfjsLib.getDocument).toHaveBeenCalledWith(PDF_URL));
+    // pdf.js 6은 문자열 URL을 거부한다 — { url } 객체여야 한다.
+    // 문자열로 부르면 브라우저에서 "expected either `data`, `range`, or `url`
+    // parameter."로 죽고 텍스트 폴백으로 떨어진다.
+    await waitFor(() =>
+      expect(fakePdfjsLib.getDocument).toHaveBeenCalledWith({ url: PDF_URL }));
 
     // 렌더가 끝나지 않은 채로 테스트가 끝나 다음 테스트로 상태가 새는 일이
     // 없도록 정리해 둔다.
