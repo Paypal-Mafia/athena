@@ -1,10 +1,12 @@
 from django.urls import path
 
 from .views import (ClassSearchView, CurrentSemesterView, EnrollView,
-                    MyClassesView, RelatedOfferingsView)
+                    MyClassesView, RelatedOfferingsView, TimetableScanView)
 
 urlpatterns = [
     path("search", ClassSearchView.as_view()),
+    # 시간표 캡처는 특정 강좌에 딸린 동작이 아니라 학기 전체를 다루므로 <class_id> 밖에 둔다.
+    path("timetable-scan", TimetableScanView.as_view()),
     path("mine", MyClassesView.as_view()),
     path("<int:class_id>/enroll", EnrollView.as_view()),
     path("<int:class_id>/related-offerings", RelatedOfferingsView.as_view()),
