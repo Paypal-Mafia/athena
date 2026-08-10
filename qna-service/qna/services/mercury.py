@@ -82,10 +82,13 @@ def _usage(payload):
     }
 
 
-def call_contents(contents, model, timeout_ms=60_000, post=None):
+def call_contents(contents, model, timeout_ms=60_000, post=None, schema=None):
     """(응답 텍스트, usage). contents는 build_contents가 만든 [(종류, 내용)].
 
     post는 테스트가 갈아끼우는 자리다 — 키 없이 배선을 시험한다.
+
+    schema를 주면 그것을 받는다. 기본은 answer.RESPONSE_SCHEMA — 스키마의 원본을
+    한 곳에 두려는 것이고, 인용을 다른 방식으로 받아 볼 때(줄 고르기)만 갈아끼운다.
     """
     if any(kind == "pdf" for kind, _ in contents):
         # 조용히 텍스트만 보내면 결과 파일에 '자료 원본 동봉'으로 기록돼
@@ -99,7 +102,10 @@ def call_contents(contents, model, timeout_ms=60_000, post=None):
         import httpx
         post = httpx.post
 
-    from qna.services.answer import RESPONSE_SCHEMA
+    if schema is None:
+        from qna.services.answer import RESPONSE_SCHEMA
+
+        schema = RESPONSE_SCHEMA
 
     prompt = "".join(payload for kind, payload in contents if kind == "text")
     base_url = os.environ.get("INCEPTION_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
@@ -110,7 +116,7 @@ def call_contents(contents, model, timeout_ms=60_000, post=None):
         "response_format": {
             "type": "json_schema",
             "json_schema": {"name": "grounded_answer", "strict": True,
-                            "schema": to_json_schema(RESPONSE_SCHEMA)},
+                            "schema": to_json_schema(schema)},
         },
     }
     # 속도가 이 모델의 주장이라, 무엇을 기준으로 쟀는지가 중요하다. 우리가 비교하는

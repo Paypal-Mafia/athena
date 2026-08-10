@@ -99,6 +99,25 @@ class TestCall:
         assert fmt["json_schema"]["strict"] is True
         assert fmt["json_schema"]["schema"]["properties"]["evidence_quote"]["type"] == "string"
 
+    def test_스키마를_주면_그것을_보낸다(self, monkeypatch):
+        """줄 고르기 인용은 받을 것이 다르다 — 기본 스키마를 덮어쓸 자리가 있어야 한다."""
+        monkeypatch.setenv("INCEPTION_API_KEY", "test-key")
+        seen = {}
+
+        def spy(url, json=None, headers=None, timeout=None):
+            seen.update({"body": json})
+            return FakeResponse(ok_payload())
+
+        mercury.call_contents(
+            [("text", "질문")], model="mercury-2", post=spy,
+            schema={"type": "OBJECT",
+                    "properties": {"evidence_first_line": {"type": "INTEGER"}},
+                    "required": ["evidence_first_line"]})
+
+        sent = seen["body"]["response_format"]["json_schema"]["schema"]["properties"]
+        assert "evidence_first_line" in sent
+        assert "evidence_quote" not in sent, "기본 스키마가 남아 있으면 덮어쓴 게 아니다"
+
     def test_키를_Bearer로_보낸다(self, monkeypatch):
         monkeypatch.setenv("INCEPTION_API_KEY", "test-key")
         seen = {}
