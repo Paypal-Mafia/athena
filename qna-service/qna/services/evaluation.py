@@ -1,0 +1,256 @@
+"""답변 품질을 재는 잣대.
+
+**왜 이걸 먼저 만드는가.** 지금까지 품질 근거는 스파이크에서 손으로 센 숫자뿐이다.
+프롬프트를 고칠 때마다 무엇이 좋아지고 무엇이 나빠졌는지 알 방법이 없었다.
+캐싱은 "품질은 그대로 두고 빨라졌다"를 주장해야 하고, 멀티모달은 "정확도가
+올랐다"를 주장해야 한다. 둘 다 잣대가 먼저 있어야 성립하는 문장이다.
+
+**지표 중 근거 성립률이 가장 값지다.** 정답지가 필요 없고, 자동이고, 무엇보다
+환각의 직접 신호다 — 모델이 자료에 없는 문장을 지어내면 원문에서 되찾을 수
+없다. 화면에 근거를 칠하려고 만든 `locate_evidence`가 그대로 검증기가 된다.
+
+**비율의 분모를 유형별로 다르게 잡는다.** '자료에 없습니다'는 근거 성립 실패가
+아니라 거절이 옳았는지의 문제다. 하나로 뭉치면 두 신호가 서로를 가린다.
+"""
+import json
+import logging
+import math
+import re
+import time
+from pathlib import Path
+
+from qna.services.material import locate_evidence
+
+logger = logging.getLogger(__name__)
+
+# 무료 티어가 분당 15회다. 30문항을 연달아 돌리면 반드시 걸린다.
+_QUOTA_MARKS = ("429", "RESOURCE_EXHAUSTED")
+_RETRY_DELAY = re.compile(r"retryDelay['\"]?\s*:\s*['\"](\d+)")
+DEFAULT_BACKOFF = 8
+
+# general: 자료에 답이 있는 일반 질문 / followup: 앞 문답이 있어야 뜻이 통하는 질문
+# trap: 자료에 없어서 거절해야 하는 질문 / visual: 표·수식·의사코드에 답이 있는 질문
+KINDS = ("general", "followup", "trap", "visual")
+
+# 근거를 대야 마땅한 유형. trap만 예외다.
+GROUNDED_KINDS = ("general", "followup", "visual")
+
+
+def _percentile(values, ratio):
+    """nearest-rank. 문항이 30개 규모라 보간하면 없는 값을 지어내게 된다."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = max(math.ceil(ratio * len(ordered)) - 1, 0)
+    return ordered[min(index, len(ordered) - 1)]
+
+
+def _rate(hits):
+    """해당 없음(None)을 뺀 비율. 분모가 없으면 None.
+
+    0.0으로 내면 '전부 틀렸다'로 읽힌다. 잰 적이 없는 것과는 다르다.
+    """
+    counted = [hit for hit in hits if hit is not None]
+    if not counted:
+        return None
+    return sum(1 for hit in counted if hit) / len(counted)
+
+
+def _flat(text):
+    """공백을 지운 비교용 문자열. 추출된 PPT 텍스트는 띄어쓰기가 제멋대로다."""
+    return re.sub(r"\s+", "", text or "")
+
+
+def score_answer(spec, answer):
+    """정답 규칙에 비추어 답변 내용이 맞는가. 규칙이 없으면 None.
+
+    30문항 전부에 정답 문자열을 붙이는 건 과하다 — 자유 서술이라 표현이 갈린다.
+    다만 **틀림이 명확한 문항**에는 붙여야 한다. 기준선에서 원문 ⌊i/2⌋를 모델이
+    'i/2'로 답한 게 근거 지표 셋 어디에도 안 걸렸다. 그 구멍을 이 함수가 메운다.
+
+    all: 전부 들어 있어야 / any: 하나라도 있어야 / none: 하나도 없어야
+    """
+    if not spec:
+        return None
+    text = _flat(answer)
+
+    if any(_flat(want) not in text for want in spec.get("all") or []):
+        return False
+    options = spec.get("any") or []
+    if options and not any(_flat(want) in text for want in options):
+        return False
+    if any(_flat(bad) in text for bad in spec.get("none") or []):
+        return False
+    return True
+
+
+def with_retry(ask, retries=3, sleep=time.sleep):
+    """할당량 초과만 기다렸다 다시 시도한다.
+
+    다른 오류까지 재시도로 덮으면 프롬프트 버그가 '가끔 실패'로 위장돼 원인이
+    안 보인다. 대기 시간은 서버가 알려준 retryDelay를 그대로 쓴다 — 우리가
+    임의로 정한 값보다 정확하다.
+    """
+    def wrapped(week, question, history):
+        for attempt in range(retries):
+            try:
+                return ask(week, question, history)
+            except Exception as exc:  # noqa: BLE001
+                message = str(exc)
+                if not any(mark in message for mark in _QUOTA_MARKS):
+                    raise
+                if attempt == retries - 1:
+                    raise
+                found = _RETRY_DELAY.search(message)
+                wait = int(found.group(1)) if found else DEFAULT_BACKOFF
+                logger.info("할당량 초과 — %d초 기다린다 (%d/%d)", wait, attempt + 1, retries)
+                sleep(wait)
+        raise RuntimeError("도달할 수 없음")  # pragma: no cover
+
+    return wrapped
+
+
+def _blank(case, error):
+    """터진 문항. 어느 지표의 분모에도 넣지 않는다.
+
+    실패를 0점으로 세면 모델이 억울하게 나빠 보이고, 통째로 버리면 30문항을
+    다시 돌려야 한다.
+    """
+    return {"id": case.get("id"), "kind": case.get("kind", "general"),
+            "grounded": None, "page_correct": None, "refused_correctly": None,
+            "answer_correct": None, "latency_ms": None, "prompt_tokens": None,
+            "cached_tokens": None, "error": str(error)}
+
+
+def score_case(case, outcome, pages):
+    """문항 하나의 채점. 해당 없는 지표는 None으로 둔다.
+
+    outcome은 모델이 낸 **그대로**여야 한다. 서비스가 없는 페이지를 걸러낸 뒤의
+    값을 넣으면 '페이지를 지어냈다'는 신호가 '근거 없음'으로 위장된다.
+    """
+    kind = case.get("kind", "general")
+    page = outcome.get("evidence_page") or 0
+    quote = (outcome.get("evidence_quote") or "").strip()
+    claimed = bool(page) and bool(quote)
+
+    if not claimed:
+        grounded = None
+    elif page not in pages:
+        # 없는 페이지를 가리켰다. 근거 없음이 아니라 지어낸 것이다.
+        grounded = False
+    else:
+        grounded = bool(locate_evidence(pages[page], quote))
+
+    expected = case.get("expect_pages") or []
+    page_correct = (page in expected) if (expected and claimed) else (
+        False if expected else None)
+
+    refused_correctly = (not claimed) if kind == "trap" else None
+
+    return {
+        "id": case.get("id"),
+        "kind": kind,
+        "grounded": grounded,
+        "page_correct": page_correct,
+        "refused_correctly": refused_correctly,
+        "answer_correct": score_answer(case.get("expect_answer"), outcome.get("answer")),
+        "latency_ms": outcome.get("latency_ms"),
+        "prompt_tokens": outcome.get("prompt_tokens"),
+        "cached_tokens": outcome.get("cached_tokens"),
+        "answer": outcome.get("answer", ""),
+        "evidence_page": page,
+        "evidence_quote": quote,
+        "error": None,
+    }
+
+
+def _summarize(scores):
+    latencies = [s["latency_ms"] for s in scores if s.get("latency_ms") is not None]
+    prompt_tokens = [s["prompt_tokens"] for s in scores if s.get("prompt_tokens")]
+    cached = [s["cached_tokens"] or 0 for s in scores if s.get("prompt_tokens")]
+    return {
+        "count": len(scores),
+        "grounding_rate": _rate([s["grounded"] for s in scores]),
+        "page_accuracy": _rate([s["page_correct"] for s in scores]),
+        "refusal_accuracy": _rate([s["refused_correctly"] for s in scores]),
+        "answer_accuracy": _rate([s.get("answer_correct") for s in scores]),
+        "latency_p50": _percentile(latencies, 0.50),
+        "latency_p95": _percentile(latencies, 0.95),
+        "prompt_tokens_avg": (sum(prompt_tokens) / len(prompt_tokens)
+                              if prompt_tokens else None),
+        # 캐시가 프롬프트의 몇 할을 덮었는가. 계획 B의 before/after가 이 값으로 갈린다.
+        "cache_hit_ratio": (sum(cached) / sum(prompt_tokens)
+                            if prompt_tokens and sum(prompt_tokens) else None),
+    }
+
+
+def load_suite(path):
+    """문항 세트를 읽고 검사한다. 어긋나면 ValueError로 크게 터뜨린다.
+
+    세트가 조용히 망가지면 지표는 계속 나오는데 뜻이 없다. 틀린 잣대는 없는
+    잣대보다 나쁘므로, 여기서 막는다.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    cases = data.get("cases") or []
+
+    seen = set()
+    for case in cases:
+        case_id = case.get("id")
+        if not case_id or case_id in seen:
+            raise ValueError(f"문항 id가 비었거나 겹칩니다: {case_id!r}")
+        seen.add(case_id)
+
+        kind = case.get("kind")
+        if kind not in KINDS:
+            raise ValueError(f"[{case_id}] 모르는 kind입니다: {kind!r} (가능: {KINDS})")
+
+        expected = case.get("expect_pages") or []
+        if kind == "trap" and expected:
+            raise ValueError(f"[{case_id}] 함정 문항에는 expect_pages가 없어야 합니다.")
+        if kind != "trap" and not expected:
+            raise ValueError(f"[{case_id}] expect_pages가 없으면 채점할 수 없습니다.")
+
+        if kind == "followup" and not (case.get("context") or []):
+            raise ValueError(f"[{case_id}] followup인데 context가 없습니다. "
+                             f"맥락 없는 후속 질문은 그냥 일반 질문입니다.")
+
+    return data
+
+
+def run_suite(cases, materials, ask):
+    """문항을 차례로 물어 채점 결과 목록을 돌려준다.
+
+    ask(week, question, history) -> outcome. 모델 호출을 밖에서 주입받는 이유는
+    이 루프가 모델·프롬프트 구성과 무관해야 하기 때문이다 — 계획 D에서 다른
+    생성 방식으로 갈아끼울 때 여기를 건드리지 않는다.
+    """
+    scores = []
+    for case in cases:
+        try:
+            history = []
+            # 맥락 질문은 이력을 만들기 위한 무대 장치다. 채점하지 않는다.
+            for prior in case.get("context") or []:
+                prior_outcome = ask(case["week"], prior, list(history))
+                history.append((prior, prior_outcome.get("answer", "")))
+
+            outcome = ask(case["week"], case["question"], list(history))
+            scores.append(score_case(case, outcome, materials[case["week"]]))
+        except Exception as exc:  # noqa: BLE001 — 한 문항의 실패로 전체를 버리지 않는다
+            logger.warning("[%s] 평가 실패: %s", case.get("id"), exc)
+            scores.append(_blank(case, exc))
+    return scores
+
+
+def aggregate(scores):
+    """전체 요약 + 유형별 요약.
+
+    유형별을 따로 내는 이유: 멀티모달이 좋아지는 곳은 수식·표 문항(visual)인데,
+    전체 평균에 섞으면 8문항의 향상이 22문항에 희석돼 안 보인다.
+    """
+    scores = list(scores)
+    summary = _summarize(scores)
+    summary["by_kind"] = {
+        kind: _summarize([s for s in scores if s["kind"] == kind])
+        for kind in KINDS if any(s["kind"] == kind for s in scores)
+    }
+    return summary

@@ -44,6 +44,8 @@ RESPONSE_SCHEMA = {
 # 3건 중 1건까지 떨어졌고, 이 문구를 넣은 뒤 6건 중 6건이 됐다.
 _QUOTE_RULES = (
     "evidence_quote 규칙 (엄격히 지킬 것):\n"
+    "- 반드시 === 강의자료 === 블록의 텍스트에서 그대로 복사한다. 다른 데서 읽은 "
+    "글자를 옮겨 적지 않는다.\n"
     "- 자료에서 연속으로 이어진 한 구간만 복사한다. 떨어진 두 곳을 이어붙이지 않는다.\n"
     "- 자료에 적힌 글자를 그대로 옮긴다. 요약·재구성·표기 수정·항목 병합을 하지 않는다.\n"
     "- 60자 이내로, 질문에 가장 직접적으로 답하는 한 문장을 고른다.\n"
@@ -69,46 +71,154 @@ def _history_block(history):
     )
 
 
-def build_prompt(class_offering, question_text, week, pages=None, history=None):
-    header = (
-        f"'{class_offering.name}' 수업({class_offering.professor} 교수, "
-        f"{class_offering.dept} 개설, {week}주차)을 듣는 학생의 질문에 답하세요. "
-        f"확실하지 않으면 모른다고 답하고 추측하지 마세요.\n\n"
-    )
-    if not pages:
-        return header + _QUOTE_RULES + "\n" + _history_block(history) + f"질문: {question_text}"
+# ── 프롬프트 계층 ────────────────────────────────────────────
+#
+# Gemini는 prefix 캐시라, 앞쪽이 조금만 바뀌면 그 아래 전체가 무효가 된다.
+# 그래서 **변경 주기가 느린 것부터** 쌓는다. 실측(30문항)에서 6주차 자료는
+# 프롬프트의 65%가 캐시로 덮였고, 5주차는 최소 토큰 문턱 아래라 0%였다.
+#
+#   global   전역     인용 규칙·출력 형식. 서비스가 사는 동안 거의 안 변한다
+#   class    수업     과목·교수·학과
+#   week     주차     주차 번호 + 강의자료 전문 (가장 크다)
+#   ───────────────── 여기까지가 캐시 대상 ─────────────────
+#   history  턴       이전 대화 (6턴 상한 때문에 매 턴 통째로 바뀐다)
+#   question 매 요청  지금 질문
+#
+# 계층을 지키는 일은 사람의 규율이 아니라 테스트가 한다(test_prompt_layers.py).
+# 앞으로 할루시네이션을 잡으려고 문구를 더할 때, 어느 계층에 넣을지 정하지
+# 않으면 테스트가 막는다 — 캐시는 조용히 깨지고, 깨진 걸 나중에 알면 비싸다.
 
+_GLOBAL_LAYER = (
+    "대학 수업의 강의자료에 근거해 학생의 질문에 답하세요. "
+    "확실하지 않으면 모른다고 답하고 추측하지 마세요.\n\n"
+    + _QUOTE_RULES + "\n"
+)
+
+
+def _class_layer(class_offering):
+    return (f"수업: '{class_offering.name}' ({class_offering.professor} 교수, "
+            f"{class_offering.dept} 개설)\n\n")
+
+
+def _week_layer(week, pages):
+    head = f"진도: {week}주차\n\n"
+    if not pages:
+        return head
     material = "\n\n".join(f"[p.{number}]\n{text}"
                            for number, text in sorted(pages.items()) if text)
-    return (
-        header
-        + "아래는 이 주차의 강의자료 전문입니다. 반드시 이 자료에 근거해 답하고, "
-          "자료에 없는 내용은 모른다고 답하세요.\n\n"
-        + _QUOTE_RULES
-        + f"\n=== 강의자료 ===\n{material}\n=== 끝 ===\n\n"
-        + _history_block(history)
-        + f"질문: {question_text}"
-    )
+    return (head
+            + "아래는 이 주차의 강의자료 전문입니다. 반드시 이 자료에 근거해 답하고, "
+              "자료에 없는 내용은 모른다고 답하세요.\n\n"
+            + f"=== 강의자료 ===\n{material}\n=== 끝 ===\n\n")
 
 
-def _call_model(prompt):
-    """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다."""
+def prompt_layers(class_offering, question_text, week, pages=None, history=None):
+    """[(계층 이름, 텍스트)] — 변경 주기가 느린 것부터."""
+    return [
+        ("global", _GLOBAL_LAYER),
+        ("class", _class_layer(class_offering)),
+        ("week", _week_layer(week, pages)),
+        ("history", _history_block(history)),
+        ("question", f"질문: {question_text}"),
+    ]
+
+
+CACHEABLE_LAYERS = ("global", "class", "week")
+
+
+def cacheable_prefix(class_offering, week, pages=None):
+    """캐시로 덮을 수 있는 앞부분. 질문이 무엇이든 글자까지 같아야 한다."""
+    return "".join(text for name, text in
+                   prompt_layers(class_offering, "", week, pages)
+                   if name in CACHEABLE_LAYERS)
+
+
+def build_prompt(class_offering, question_text, week, pages=None, history=None):
+    return "".join(text for _, text in
+                   prompt_layers(class_offering, question_text, week, pages, history))
+
+
+def build_contents(class_offering, question_text, week, pages=None, history=None, pdf=None):
+    """[(종류, 내용)] — 종류는 "text" 또는 "pdf". SDK 타입은 호출부에서 만든다.
+
+    PDF 원본을 함께 실으면 텍스트 추출이 잃어버린 것을 모델이 볼 수 있다:
+    의사코드의 ← ≥ 같은 기호, 표의 행·열 구조. 실측에서 원문 ⌊i/2⌋가 'i/2'로
+    뭉개져 모델이 틀린 답을 낸 자리가 정확히 이것이다.
+
+    **텍스트를 빼지 않는다.** 근거 하이라이트가 추출된 텍스트 좌표 위에서
+    동작하기 때문이다. 이해는 이미지로, 인용은 텍스트로 나눈다 — 인용 규칙에
+    "=== 강의자료 === 블록에서 그대로 복사한다"를 못 박아 둔 이유다.
+
+    **PDF는 주차 계층 자리에 들어간다.** 주차 단위로 고정이라 캐시 대상이고,
+    이력·질문 뒤로 밀리면 캐시에서 빠진다.
+    """
+    layers = prompt_layers(class_offering, question_text, week, pages, history)
+    if not pdf:
+        return [("text", "".join(text for _, text in layers))]
+
+    cut = [name for name, _ in layers].index("week") + 1
+    return [
+        ("text", "".join(text for _, text in layers[:cut])),
+        ("pdf", pdf),
+        ("text", "".join(text for _, text in layers[cut:])),
+    ]
+
+
+def extract_usage(response):
+    """{prompt_tokens, cached_tokens, output_tokens}.
+
+    평가(계획 A)의 토큰 지표와 캐시 관측(계획 B)의 hit ratio가 둘 다 여기서
+    나온다. SDK가 필드를 안 채워 보내는 경우가 있어 없으면 0으로 둔다 —
+    관측이 본 기능을 터뜨리면 안 된다. 캐시를 안 쓰는 지금은 cached_tokens가
+    0이고, 그 0이 곧 계획 B의 before 값이다.
+    """
+    meta = getattr(response, "usage_metadata", None)
+    return {
+        "prompt_tokens": getattr(meta, "prompt_token_count", 0) or 0,
+        "cached_tokens": getattr(meta, "cached_content_token_count", 0) or 0,
+        "output_tokens": getattr(meta, "candidates_token_count", 0) or 0,
+    }
+
+
+def call_contents_raw(contents, model=None, timeout_ms=60_000):
+    """(응답 텍스트, usage). 이 함수가 LLM과 닿는 유일한 지점이다.
+
+    contents는 [(종류, 내용)] — build_contents가 만든 모양. PDF가 섞여 있으면
+    파트로 나눠 보낸다. 자료 원본까지 실으면 요청이 커져서 기본 제한시간을
+    답변 경로(30초)보다 넉넉히 잡는다.
+    """
     from google import genai
     from google.genai import types
 
-    client = genai.Client(
-        api_key=os.environ["GEMINI_API_KEY"],
-        http_options={"timeout": 30_000},  # ms — 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다
-    )
+    parts = []
+    for kind, payload in contents:
+        if kind == "pdf":
+            parts.append(types.Part.from_bytes(data=payload, mime_type="application/pdf"))
+        else:
+            parts.append(types.Part(text=payload))
+
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
+                          http_options={"timeout": timeout_ms})
     response = client.models.generate_content(
-        model=os.environ.get("QNA_MODEL", DEFAULT_MODEL),
-        contents=prompt,
+        model=model or os.environ.get("QNA_MODEL", DEFAULT_MODEL),
+        contents=parts,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             response_schema=RESPONSE_SCHEMA,
         ),
     )
-    return response.text or ""
+    return response.text or "", extract_usage(response)
+
+
+def call_model_raw(prompt, model=None):
+    """텍스트 하나만 보내는 경우. 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다."""
+    return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000)
+
+
+def _call_model(prompt):
+    """실제 LLM 호출. 테스트는 이 함수를 monkeypatch로 갈아끼운다."""
+    text, _usage = call_model_raw(prompt)
+    return text
 
 
 def generate_answer(class_offering, question_text, week, pages=None, history=None):
