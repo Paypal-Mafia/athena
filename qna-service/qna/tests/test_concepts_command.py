@@ -48,6 +48,19 @@ def test_자료가_없으면_알려주고_멈춘다(user, offering, monkeypatch)
         run(class_id=offering.id, week=6)
 
 
+def test_출력이_윈도우_콘솔_인코딩을_통과한다(archive, monkeypatch):
+    # 실제로 터졌다. 윈도우 콘솔 기본 코드페이지(cp949)에 em-dash가 없어서
+    # 리포트가 첫 줄에서 UnicodeEncodeError로 죽었다. 테스트는 StringIO를 써서
+    # 이걸 못 잡는다 — 인코딩을 직접 확인한다.
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(concepts, "_call_model", lambda prompt: json.dumps({
+        "concepts": [{"name": "힙 순서 속성", "questions": [0, 1]}]}, ensure_ascii=False))
+
+    output = run(class_id=archive.id, week=6)
+
+    output.encode("cp949")
+
+
 def test_분류에_실패해도_죽지_않는다(archive, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 

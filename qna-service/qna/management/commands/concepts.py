@@ -4,6 +4,10 @@
 "선배들은 힙 순서 속성에서 막혔다"가 되어 학기·판본을 건너뛴다.
 
 **아직 저장하지 않는다.** 이 분류가 쓸 만한지 눈으로 본 뒤에 스키마를 정한다.
+
+**화면에 내보내는 글에는 em-dash(U+2014)를 쓰지 않는다.** 윈도우 콘솔 기본
+코드페이지(cp949)에 그 글자가 없어서 리포트가 첫 줄에서 죽는다 — 실제로 터졌다.
+가운뎃점(·)은 cp949에 있다. 주석과 이 독스트링은 화면으로 안 나가므로 상관없다.
 """
 from django.core.management.base import BaseCommand, CommandError
 from qna.models import ClassMaterial, Question
@@ -40,17 +44,17 @@ class Command(BaseCommand):
             return
 
         by_id = {question.id: question for question in questions}
-        self.stdout.write(f"\n{offering.name} {week}주차 — 질문 {len(questions)}건\n")
+        self.stdout.write(f"\n{offering.name} {week}주차 · 질문 {len(questions)}건\n")
 
         # 많이 막힌 개념이 위로. 아카이브의 힘이 바로 이 빈도다.
         ranked = sorted(result["concepts"], key=lambda c: -len(c["question_ids"]))
         for concept in ranked:
             ids = concept["question_ids"]
-            self.stdout.write(f"\n■ {concept['name']} — {len(ids)}건")
+            self.stdout.write(f"\n■ {concept['name']} · {len(ids)}건")
             for question_id in ids:
                 self.stdout.write(f"    · {by_id[question_id].archive_text}")
 
         if result["untagged"]:
-            self.stdout.write(f"\n□ 개념 없음 — {len(result['untagged'])}건")
+            self.stdout.write(f"\n□ 개념 없음 · {len(result['untagged'])}건")
             for question_id in result["untagged"]:
                 self.stdout.write(f"    · {by_id[question_id].archive_text}")
