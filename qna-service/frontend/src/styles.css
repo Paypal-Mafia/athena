@@ -327,6 +327,20 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
   padding: 1px 2px;
   box-decoration-break: clone;
 }
+/* PDF 경로는 한 장을 통째로 보여준다 — 통 안에서 굴리지 않는다.
+   ("pdf 비율 크기 맞추자 지금 스크롤링 없어야 함")
+   높이를 고정해야 fitScale이 결정적으로 계산된다. min-height가 남아 있어
+   화면이 아주 낮아도 통이 음수로 무너지지 않는다.
+   텍스트 폴백 경로는 흐르는 글이라 스크롤이 여전히 필요하다 — 안 건드린다. */
+.viewer-page-pdf {
+  height: calc(100vh - 300px);
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .viewer-pager {
   display: flex;
   align-items: center;
