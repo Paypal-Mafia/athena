@@ -48,14 +48,6 @@ export default function ConversationPanel({ conversation, onSelect }) {
     <div className="conversation">
       <span className="overline">오늘 대화</span>
 
-      {turns.length > 0 && (
-        <label className="evidence-first">
-          <input type="checkbox" checked={evidenceFirst}
-                 onChange={(event) => switchMode(event.target.checked)} />
-          근거 먼저 보기
-        </label>
-      )}
-
       {turns.length === 0 ? (
         <p className="muted">자료를 보다 막히는 곳을 아래에 물어보세요.</p>
       ) : (
@@ -89,6 +81,17 @@ export default function ConversationPanel({ conversation, onSelect }) {
             );
           })}
         </ul>
+      )}
+
+      {/* 답변 아래에 둔다. 위에 있으면 답을 읽으러 온 눈이 매번 이 스위치를 먼저
+          밟는데, 이건 답을 한 번 읽어 본 뒤에 "다음부터는 근거부터"라고 정하는
+          설정이다. 턴 목록이 안에서 스크롤되므로 아래에 둬도 밀려나지 않는다. */}
+      {turns.length > 0 && (
+        <label className="evidence-first">
+          <input type="checkbox" checked={evidenceFirst}
+                 onChange={(event) => switchMode(event.target.checked)} />
+          근거 먼저 보기
+        </label>
       )}
 
       {/* 수업이 끝나야 요약이 의미가 있다. 진행 중에 내보내면 반쪽짜리가 된다. */}

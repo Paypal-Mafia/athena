@@ -84,14 +84,18 @@ function paintHighlightBoxes(textLayerDiv, boxLayerDiv) {
     }
   }
 
+  // 상자를 채우지 않고 테두리만 두르게 되면서 여백이 전보다 중요해졌다. 전역
+  // box-sizing이 border-box라 2px 테두리가 이 폭 **안쪽**을 먹는다 — 예전 값(2)
+  // 그대로면 테두리가 글자 획에 그대로 얹혀 글자를 지운다. 5로 넓혀야 테두리와
+  // 글자 사이에 3px이 남아 "감싼" 모양이 된다.
+  const PAD = 5;
   for (const box of mergeRects(rects)) {
     const div = document.createElement("div");
     div.className = "pdf-highlight-box";
-    // 글자에 딱 붙으면 획이 잘려 보인다. 사방으로 조금 넓힌다.
-    div.style.left = `${box.left - 2}px`;
-    div.style.top = `${box.top - 2}px`;
-    div.style.width = `${box.width + 4}px`;
-    div.style.height = `${box.height + 4}px`;
+    div.style.left = `${box.left - PAD}px`;
+    div.style.top = `${box.top - PAD}px`;
+    div.style.width = `${box.width + PAD * 2}px`;
+    div.style.height = `${box.height + PAD * 2}px`;
     boxLayerDiv.append(div);
   }
 

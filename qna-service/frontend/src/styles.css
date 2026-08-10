@@ -21,6 +21,14 @@
      "여기가 근거"라는 표시로만 읽히도록 따뜻한 호박색을 따로 둔다. */
   --evidence-bg: #FDF0C9;
   --evidence-ink: #7A5A08;
+  /* PDF 위에 긋는 근거 상자의 선 색. 위 두 값과 따로 두는 이유는 깔리는 바닥이
+     다르기 때문이다 — --evidence-bg는 우리가 칠한 흰 표면 위에 얹지만, 이 선은
+     교수님 슬라이드 위에 얹히고 그 슬라이드가 흰지 검은지 우리는 모른다.
+     #A16207은 흰 배경 4.92:1, 검은 배경 4.27:1로 양쪽 모두 비텍스트 경계
+     기준(3:1)을 넘는다. 한 단계만 밝혀도(#CA8A04) 흰 배경에서 2.94:1로 떨어져
+     밝은 슬라이드에서 상자가 흐려진다. 아래 hover 토큰과 같은 이유로 값에
+     근거를 남긴다 — 다음에 색을 만질 사람이 이 하한을 모르면 또 밝힌다. */
+  --evidence-line: #A16207;
   /* 호버 표면. 예전에는 --bg(#FAFAFA)를 재사용했는데 그건 body 배경 그 자체라,
      카드 위에서는 흰색 대비 1.04:1이고 테두리 없는 카드(.past-mini)에서는
      페이지 배경과 **완전히 같은 색**이 됐다 — 호버한 줄이 사라진다.
@@ -129,8 +137,13 @@ a:hover { color: var(--primary-hover); }
 .row { display: flex; gap: 8px; align-items: center; }
 .between { justify-content: space-between; }
 
-/* 입력 — 6px, focus 인디고 링 */
-input, textarea, select {
+/* 입력 — 6px, focus 인디고 링
+   체크박스·라디오·파일은 이 규칙을 받으면 안 된다. `input` 전체에 width:100%와
+   padding·border를 걸어 두는 바람에 "근거 먼저 보기"의 체크박스가 열 너비만큼
+   늘어나, 네모 대신 **슬라이더 트랙처럼 보이는 빈 막대**가 됐다. 무엇을 켜고
+   끄는 것인지 화면이 말해주지 못했다. 타입을 골라서 건다. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea, select {
   font: inherit;
   font-size: 14px;
   color: var(--ink);
@@ -141,10 +154,22 @@ input, textarea, select {
   background: var(--surface);
 }
 input::placeholder, textarea::placeholder { color: var(--muted); }
-input:focus, textarea:focus, select:focus {
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus, select:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+/* 체크박스는 브라우저 기본 네모를 그대로 쓰되 색만 인디고로 맞춘다. 직접 그리면
+   포커스 링·고대비 모드·터치 타깃을 전부 다시 만들어야 하는데, 이 앱에 체크박스는
+   하나뿐이라 그 값을 하지 않는다. */
+input[type="checkbox"], input[type="radio"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex: none;
 }
 textarea { min-height: 88px; resize: vertical; }
 label { display: block; margin: 14px 0 0; font-size: 13px; font-weight: 500; }
@@ -165,6 +190,10 @@ select { width: auto; padding: 8px 12px; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 버튼 이름은 절대 접히면 안 된다. 검색 바에서 "검색"이 실제로 검/색 두 줄로
+     쪼개져 세로로 길쭉한 덩어리가 됐다 — 두 글자짜리 한국어 레이블은 한 글자만
+     밀려도 통째로 접힌다. 좁아지면 줄이 늘어나는 게 아니라 버튼이 안 줄어야 한다. */
+  white-space: nowrap;
   transition: transform 150ms, box-shadow 150ms, background 150ms;
 }
 /* 리프트만 있고 색이 안 바뀌면, 프라이머리가 아닌 버튼(페이지 넘김·더 보기·
@@ -216,8 +245,13 @@ select { width: auto; padding: 8px 12px; }
   padding: 2px 6px 2px 14px;
   margin-top: 16px;
 }
-.search input { border: none; padding: 10px 0; }
+/* 입력은 전역 규칙에서 width:100%라, flex 안에서 "남는 자리를 전부 달라"고
+   요구한다. 둘 다 flex-shrink 기본값(1)이면 그 압력이 옆 버튼까지 눌러 버튼이
+   글자폭 밑으로 찌그러졌다. 줄어드는 쪽은 입력 하나로 못 박고(min-width:0이
+   없으면 flex 아이템은 콘텐츠 폭 밑으로 안 줄어든다) 버튼은 제 폭을 지킨다. */
+.search input { border: none; padding: 10px 0; flex: 1 1 auto; min-width: 0; }
 .search input:focus { box-shadow: none; }
+.search .btn { flex: none; }
 .search:focus-within {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
@@ -388,13 +422,35 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
 /* 근거 우선 모드 — 답 대신 자료의 그 문장을 먼저 보여준다.
    힌트는 자료 원문이므로 답변과 달라 보여야 한다. 학생이 "이건 자료에 적힌
    문장"임을 눈으로 구분해야 근거를 찾아 읽는다. */
+/* 대화 **아래**에 둔다. 위에 있을 때는 "오늘 대화" 제목과 첫 답변 사이를 가로질러,
+   답을 읽으러 온 눈이 매번 이 스위치를 먼저 밟았다. 이건 답을 읽고 나서 "다음부터는
+   근거부터 보자"고 정하는 설정이지 대화의 머리말이 아니다.
+   턴 목록이 자기 안에서 스크롤되므로(.conversation-turns) 아래에 둬도 밀려나지
+   않고 늘 보인다 — 질문 입력을 화면에 붙잡아 두는 것과 같은 구조다.
+   구분선을 긋는 이유: 위쪽 문답과 같은 흐름의 글로 읽히면 안 된다. 여기부터는
+   대화가 아니라 조작이다. --muted(#9C9C9C, 2.75:1)는 AA 미달이라 --ink-2를 쓴다. */
 .evidence-first {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 400;
+  color: var(--ink-2);
   cursor: pointer;
+  user-select: none;
+}
+.evidence-first:hover { color: var(--ink); }
+/* 라벨 전체가 클릭 영역인데 포커스 링은 체크박스 15px에만 떴다 — 키보드로 오면
+   무엇이 잡혔는지 안 보인다. 링을 라벨 전체에 두른다. */
+.evidence-first:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .turn .hint {
   margin: 8px 0 0;
