@@ -40,7 +40,7 @@ class SearchPagesTests(SimpleTestCase):
 
     def test_계약한_모양으로_돌려준다(self):
         # 호출부는 랭킹 방식을 모른다. 이 모양만 안다
-        hit = search_pages(MATERIALS, "힙", k=1)[0]
+        hit = search_pages(MATERIALS, "힙정렬", k=1)[0]
 
         self.assertEqual(set(hit), {"week", "page", "text", "score"})
         self.assertIsInstance(hit["score"], float)
@@ -74,6 +74,13 @@ class SearchPagesTests(SimpleTestCase):
 
     def test_질문이_비면_빈_목록이다(self):
         self.assertEqual(search_pages(MATERIALS, "   ", k=3), [])
+
+    def test_한_글자_질문은_빈_목록이다(self):
+        # 2-gram은 두 글자가 있어야 만들어진다. 실전에서는 query가 "질문 + 앵커
+        # 텍스트"이고 앵커가 20자 이상(anchorText.js의 MIN_ANCHOR)이라 여기 걸릴
+        # 일이 거의 없다. 걸리더라도 빈손이 옳다 — 한 글자로 고른 페이지는
+        # 근거가 아니라 소음이고, 호출부는 웹 검색으로 넘어간다.
+        self.assertEqual(search_pages(MATERIALS, "힙", k=3), [])
 
     def test_동점은_주차_페이지_순으로_고정된다(self):
         # 순서가 흔들리면 프롬프트가 매번 달라져 재현이 안 된다

@@ -22,6 +22,12 @@ from math import log
 
 # 2-gram인 이유: 한국어는 2음절에 의미가 실린다("힙생", "생성"). 1-gram은
 # 아무 데나 걸리고, 3-gram은 조사 하나만 달라도 못 찾는다.
+#
+# 그 대가로 두 글자 미만인 질문은 gram이 하나도 안 생겨 무조건 빈 목록이다.
+# 괜찮다 — query는 "학생 질문 + 앵커 텍스트"이고 앵커는 20자 이상이 보장된다
+# (프론트 anchorText.js의 MIN_ANCHOR). 한 글자만 오는 경로는 실전에 거의 없고,
+# 설령 오더라도 한 글자로 고른 페이지는 근거가 아니라 소음이라 비워 돌려주는
+# 쪽이 맞다.
 GRAM = 2
 
 # 공백처럼 없는 셈 치는 글자. material.py의 _BULLETS와 같은 목록이다 — 추출된
@@ -34,11 +40,11 @@ def _flatten(text):
     return _IGNORABLE.sub("", (text or "")).lower()
 
 
-def _grams(flat, size=GRAM):
-    """길이 size의 문자 n-gram 집합. flat이 size보다 짧으면 빈 집합."""
-    if len(flat) < size:
+def _grams(flat):
+    """문자 2-gram 집합. flat이 GRAM보다 짧으면 빈 집합."""
+    if len(flat) < GRAM:
         return set()
-    return {flat[i:i + size] for i in range(len(flat) - size + 1)}
+    return {flat[i:i + GRAM] for i in range(len(flat) - GRAM + 1)}
 
 
 def search_pages(materials, query, k=3, exclude_week=None):
@@ -60,22 +66,11 @@ def search_pages(materials, query, k=3, exclude_week=None):
             continue
         for page, text in sorted(material.layout_map().items()):
             if text and text.strip():
-                docs.append((material.week, int(page), text))
+                docs.append((material.week, int(page), text, _grams(_flatten(text))))
 
-    if not docs:
+    wanted = _grams(_flatten(query))
+    if not docs or not wanted:
         return []
-
-    # "힙", "큐"처럼 1음절 자료구조 용어가 실제 질문에 그대로 나온다. 이런
-    # 질문은 flat 길이가 1이라 고정 2-gram으로는 애초에 gram이 하나도 안
-    # 생겨 영원히 못 찾는다. 질문 길이에 맞춰 gram 크기를 낮추고, 문서 쪽도
-    # 같은 크기로 잘라야 정확히 같은 문자열끼리 비교돼 교집합이 성립한다.
-    query_flat = _flatten(query)
-    size = min(GRAM, len(query_flat)) or GRAM
-    wanted = _grams(query_flat, size)
-    if not wanted:
-        return []
-
-    docs = [(week, page, text, _grams(_flatten(text), size)) for week, page, text in docs]
 
     # 문서 빈도로 가중한다. 모든 페이지에 나오는 조각("이다", "하는")은 변별력이
     # 0인데, 가중하지 않으면 흔한 조각을 많이 가진 긴 페이지가 늘 이긴다.
