@@ -35,6 +35,73 @@ KINDS = ("general", "followup", "trap", "visual")
 # 근거를 대야 마땅한 유형. trap만 예외다.
 GROUNDED_KINDS = ("general", "followup", "visual")
 
+# ── 충실도 심판 ──────────────────────────────────────────────
+#
+# 기존 지표 넷 중 어느 것도 답변이 부실한 것에 벌점을 주지 않는다. answer_accuracy는
+# 부분문자열 매칭이라 키워드 든 한 줄이 만점이다 — 짧을수록 유리한 잣대 위에서
+# 튜닝해 온 것이 답변이 한 줄로 나온 이유다.
+#
+# **점수를 매기게 하지 않는다.** "잘 썼는가"를 물으면 심판은 긴 답에 후해지고,
+# 그러면 "길게 쓰라고 시켰더니 심판이 길다고 칭찬한다"는 순환이 되어 지표가 뜻을
+# 잃는다. 문항별로 담겨야 할 요소를 미리 적어두고 **몇 개를 담았는지만** 센다.
+# 요소 목록 자체가 "자료에 있는 만큼"의 상한이 되므로, 길게만 쓴 답은 점수가 안 오른다.
+
+JUDGE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "present": {
+            "type": "ARRAY",
+            "description": "요소 목록과 같은 순서로, 각 요소가 답변에 담겼는지",
+            "items": {"type": "BOOLEAN"},
+        },
+    },
+    "required": ["present"],
+}
+
+
+def build_judge_prompt(elements, answer):
+    """심판에게 보낼 프롬프트. 요소 목록과 답변만 싣는다.
+
+    자료 전문을 싣지 않는다. 심판이 할 일은 "답변에 이 요소가 있는가"이고,
+    "요소가 자료에 있는가"는 요소를 적을 때 사람이 이미 판단한 것이다.
+    """
+    listed = "\n".join(f"{i}. {text}" for i, text in enumerate(elements, start=1))
+    return (
+        "학생 답변에 아래 요소가 담겼는지 판단하세요.\n\n"
+        "- 길이·문체·친절함을 평가하지 마세요. 각 요소의 내용이 답변에 있는지만 봅니다.\n"
+        "- 표현이 달라도 뜻이 같으면 담긴 것으로 봅니다.\n"
+        "- 요소 목록과 같은 순서로 present 배열을 채웁니다.\n\n"
+        f"=== 요소 ===\n{listed}\n=== 끝 ===\n\n"
+        f"=== 학생 답변 ===\n{answer}\n=== 끝 ==="
+    )
+
+
+def judge_completeness(elements, answer, ask_judge):
+    """담긴 요소 수 / 전체 요소 수. 못 재면 None.
+
+    **심판 호출을 주입받는다.** run_suite가 ask를 주입받는 것과 같은 규율이다 —
+    이 모듈이 LLM을 직접 부르면 평가 테스트가 API 키 없이 못 돈다.
+
+    실패는 전부 None이다. 0.0으로 내면 '전부 놓쳤다'로 읽히고, 예외를 던지면
+    관측이 본 평가를 죽인다(_blank와 같은 원칙).
+    """
+    if not elements:
+        return None
+    try:
+        present = json.loads(ask_judge(build_judge_prompt(elements, answer or "")))["present"]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("심판 호출·해석 실패 (%s) — 충실도를 재지 않는다.", exc)
+        return None
+    if (not isinstance(present, list) or len(present) != len(elements)
+            or not all(isinstance(hit, bool) for hit in present)):
+        # 짝을 못 맞춘 답, 혹은 참·거짓이 아닌 값(예: 문자열 "false")으로 비율을
+        # 내면 그 숫자가 거짓이 된다 — 문자열은 빈 것만 빼고 다 참으로 셌을
+        # 것이다.
+        logger.warning("심판이 요소 %d개에 %r을 답했다 — 충실도를 재지 않는다.",
+                       len(elements), present)
+        return None
+    return sum(1 for hit in present if hit) / len(elements)
+
 
 def _percentile(values, ratio):
     """nearest-rank. 문항이 30개 규모라 보간하면 없는 값을 지어내게 된다."""
@@ -54,6 +121,18 @@ def _rate(hits):
     if not counted:
         return None
     return sum(1 for hit in counted if hit) / len(counted)
+
+
+def _mean(values):
+    """None을 뺀 평균. 값이 없으면 None — _rate와 같은 규율이다.
+
+    비율이 아니라 평균인 것이 요점이다. 충실도는 참/거짓이 아니라 0~1 사이의
+    값이고, 문항별 비율의 평균이어야 요소가 많은 문항이 지표를 지배하지 않는다.
+    """
+    counted = [value for value in values if value is not None]
+    if not counted:
+        return None
+    return sum(counted) / len(counted)
 
 
 def _flat(text):
@@ -90,11 +169,17 @@ def with_retry(ask, retries=3, sleep=time.sleep):
     다른 오류까지 재시도로 덮으면 프롬프트 버그가 '가끔 실패'로 위장돼 원인이
     안 보인다. 대기 시간은 서버가 알려준 retryDelay를 그대로 쓴다 — 우리가
     임의로 정한 값보다 정확하다.
+
+    **인자 개수를 가리지 않는다.** `ask(week, question, history)`뿐 아니라
+    `judge(prompt)`처럼 인자가 하나뿐인 호출도 감쌀 수 있어야 한다 — 심판이
+    `ask`보다 호출 빈도가 낮지 않은데(오히려 문항당 하나씩 더 붐), 감싸지
+    않으면 할당량 429를 유일하게 기다리지 않는 호출자가 되어 지표가 조용히
+    편향된다.
     """
-    def wrapped(week, question, history):
+    def wrapped(*args):
         for attempt in range(retries):
             try:
-                return ask(week, question, history)
+                return ask(*args)
             except Exception as exc:  # noqa: BLE001
                 message = str(exc)
                 if not any(mark in message for mark in _QUOTA_MARKS):
@@ -118,15 +203,18 @@ def _blank(case, error):
     """
     return {"id": case.get("id"), "kind": case.get("kind", "general"),
             "grounded": None, "page_correct": None, "refused_correctly": None,
-            "answer_correct": None, "latency_ms": None, "prompt_tokens": None,
-            "cached_tokens": None, "error": str(error)}
+            "answer_correct": None, "completeness": None, "latency_ms": None,
+            "prompt_tokens": None, "cached_tokens": None, "error": str(error)}
 
 
-def score_case(case, outcome, pages):
+def score_case(case, outcome, pages, completeness=None):
     """문항 하나의 채점. 해당 없는 지표는 None으로 둔다.
 
     outcome은 모델이 낸 **그대로**여야 한다. 서비스가 없는 페이지를 걸러낸 뒤의
     값을 넣으면 '페이지를 지어냈다'는 신호가 '근거 없음'으로 위장된다.
+
+    completeness는 **밖에서 재서 넣는다.** 이 함수는 순수해야 하고(문자열 매칭만
+    한다) 심판은 LLM 호출이다. run_suite가 judge를 받아 여기 넘긴다.
     """
     kind = case.get("kind", "general")
     page = outcome.get("evidence_page") or 0
@@ -154,6 +242,7 @@ def score_case(case, outcome, pages):
         "page_correct": page_correct,
         "refused_correctly": refused_correctly,
         "answer_correct": score_answer(case.get("expect_answer"), outcome.get("answer")),
+        "completeness": completeness,
         "latency_ms": outcome.get("latency_ms"),
         "prompt_tokens": outcome.get("prompt_tokens"),
         "cached_tokens": outcome.get("cached_tokens"),
@@ -176,6 +265,13 @@ def _summarize(scores):
         "page_accuracy": _rate([s["page_correct"] for s in scores]),
         "refusal_accuracy": _rate([s["refused_correctly"] for s in scores]),
         "answer_accuracy": _rate([s.get("answer_correct") for s in scores]),
+        # 담겨야 할 요소를 몇 할 담았는가. 문항별 비율의 평균이다 — 합으로 세면
+        # 요소가 많은 문항이 지표를 지배한다.
+        "completeness_rate": _mean([s.get("completeness") for s in scores]),
+        # 심판이 429 등으로 일부 문항만 답했을 때, 몇 문항으로 낸 비율인지가
+        # 요약 어디에도 없으면 before/after 비교가 서로 다른 부분집합 위에서
+        # 이뤄져도 알 길이 없다. 분모를 그대로 드러낸다.
+        "completeness_count": sum(1 for s in scores if s.get("completeness") is not None),
         "latency_p50": _percentile(latencies, 0.50),
         "latency_p95": _percentile(latencies, 0.95),
         "prompt_tokens_avg": (sum(prompt_tokens) / len(prompt_tokens)
@@ -216,15 +312,35 @@ def load_suite(path):
             raise ValueError(f"[{case_id}] followup인데 context가 없습니다. "
                              f"맥락 없는 후속 질문은 그냥 일반 질문입니다.")
 
+        # 거절이 정답인 문항에는 담을 요소가 없다. 있으면 충실도를 재려 들고,
+        # 잘 거절한 답이 0점을 받는다.
+        if kind == "trap" and case.get("expect_elements"):
+            raise ValueError(f"[{case_id}] 함정 문항에는 expect_elements가 "
+                             f"없어야 합니다. 거절이 정답입니다.")
+
+        # 대괄호를 빠뜨려 문자열 하나로 적으면(앞으로 있을 문항 작성에서 흔한
+        # 실수) build_judge_prompt가 글자를 하나씩 번호 매겨 심판에게 묻는다.
+        # 심판이 우연히 글자 수만큼 불리언을 돌려주면 길이 검사를 통과해
+        # 무의미한 비율이 completeness_rate에 섞여 들어간다.
+        elements = case.get("expect_elements")
+        if elements is not None and (
+                not isinstance(elements, list)
+                or not all(isinstance(item, str) for item in elements)):
+            raise ValueError(f"[{case_id}] expect_elements는 문자열의 리스트여야 "
+                             f"합니다: {elements!r}")
+
     return data
 
 
-def run_suite(cases, materials, ask):
+def run_suite(cases, materials, ask, judge=None):
     """문항을 차례로 물어 채점 결과 목록을 돌려준다.
 
     ask(week, question, history) -> outcome. 모델 호출을 밖에서 주입받는 이유는
     이 루프가 모델·프롬프트 구성과 무관해야 하기 때문이다 — 계획 D에서 다른
     생성 방식으로 갈아끼울 때 여기를 건드리지 않는다.
+
+    judge(prompt) -> JSON 문자열. 주면 문항마다 충실도를 잰다. **기본은 안 부른다** —
+    문항당 호출이 하나 늘어 무료 티어 할당량에 두 배로 빨리 걸린다.
     """
     scores = []
     for case in cases:
@@ -236,7 +352,12 @@ def run_suite(cases, materials, ask):
                 history.append((prior, prior_outcome.get("answer", "")))
 
             outcome = ask(case["week"], case["question"], list(history))
-            scores.append(score_case(case, outcome, materials[case["week"]]))
+            completeness = (
+                judge_completeness(case.get("expect_elements"),
+                                   outcome.get("answer", ""), judge)
+                if judge else None)
+            scores.append(score_case(case, outcome, materials[case["week"]],
+                                     completeness))
         except Exception as exc:  # noqa: BLE001 — 한 문항의 실패로 전체를 버리지 않는다
             logger.warning("[%s] 평가 실패: %s", case.get("id"), exc)
             scores.append(_blank(case, exc))

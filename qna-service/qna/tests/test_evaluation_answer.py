@@ -111,3 +111,24 @@ class TestWithRetry:
         wrapped = with_retry(always, retries=2, sleep=lambda s: None)
         with pytest.raises(RuntimeError):
             wrapped(6, "질문", [])
+
+    def test_인자가_하나뿐인_심판도_감쌀_수_있다(self):
+        """ask는 (week, question, history) 셋인데 judge(prompt)는 하나다.
+
+        심판이 ask보다 호출 빈도가 낮지 않은데(문항당 하나씩 더 붐) 감싸지
+        못하면, 할당량 429를 유일하게 기다리지 않는 호출자가 되어 지표가
+        조용히 일부 문항으로만 계산된다.
+        """
+        calls = []
+
+        def flaky_judge(prompt):
+            calls.append(prompt)
+            if len(calls) < 2:
+                raise RuntimeError("429 RESOURCE_EXHAUSTED ... 'retryDelay': '3s'")
+            return '{"present": [true]}'
+
+        slept = []
+        wrapped = with_retry(flaky_judge, retries=2, sleep=slept.append)
+
+        assert wrapped("요소가 담겼는가") == '{"present": [true]}'
+        assert slept == [3]

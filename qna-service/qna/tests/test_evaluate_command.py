@@ -14,7 +14,8 @@ SUITE = {
     "name": "tiny",
     "cases": [
         {"id": "g1", "week": 5, "kind": "general", "expect_pages": [2],
-         "question": "둘째 페이지에 뭐가 있나요?"},
+         "question": "둘째 페이지에 뭐가 있나요?",
+         "expect_elements": ["힙순서 속성이 적혀 있다", "둘째 페이지다"]},
         {"id": "t1", "week": 5, "kind": "trap", "expect_pages": [],
          "question": "자료에 없는 것을 묻습니다."},
     ],
@@ -36,9 +37,16 @@ def material(user, offering):
     )
 
 
-def fake_call(contents, model=None, timeout_ms=None):
-    """함정 질문에는 근거를 대지 않는, 잘 행동하는 모델."""
+judged = []
+
+
+def fake_call(contents, model=None, timeout_ms=None, cache_key=None, schema=None):
+    """함정 질문에는 근거를 대지 않는, 잘 행동하는 모델. 심판 호출도 여기로 온다."""
     prompt = "".join(p for kind, p in contents if kind == "text")
+    if "=== 요소 ===" in prompt:                       # 심판 호출이다
+        judged.append(prompt)
+        return json.dumps({"present": [True, False]}), {
+            "prompt_tokens": 50, "cached_tokens": 0, "output_tokens": 5}
     if "자료에 없는 것" in prompt:
         body = {"answer": "자료에 없습니다.", "evidence_page": 0, "evidence_quote": ""}
     else:
@@ -46,6 +54,11 @@ def fake_call(contents, model=None, timeout_ms=None):
                 "evidence_quote": "힙순서 속성이 적혀 있습니다"}
     return json.dumps(body, ensure_ascii=False), {"prompt_tokens": 100,
                                                   "cached_tokens": 0, "output_tokens": 10}
+
+
+@pytest.fixture(autouse=True)
+def _clear_judged():
+    judged.clear()
 
 
 def run(monkeypatch, suite_file, offering, user, tmp_path, **extra):
@@ -222,3 +235,23 @@ def test_줄_고르기는_캐스케이드와_함께_쓸_수_없다(
         call_command("evaluate", set=suite_file, class_id=offering.id,
                      owner=user.username, out=str(tmp_path / "x.json"),
                      cite="lines", fast_model="mercury-2")
+
+
+def test_심판을_켜면_충실도가_남는다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    result = run(monkeypatch, suite_file, offering, user, tmp_path, judge=True)
+
+    # g1은 요소 2개 중 1개 — 0.5. t1은 함정이라 요소가 없어 분모에서 빠진다.
+    assert result["summary"]["completeness_rate"] == pytest.approx(0.5)
+    assert judged, "심판을 부르지 않았다"
+
+
+def test_심판을_안_켜면_부르지_않는다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    """기본이 꺼짐이어야 한다 — 심판은 문항당 호출을 하나 더해 무료 티어
+    할당량(분당 15회)에 두 배로 빨리 걸린다.
+    """
+    result = run(monkeypatch, suite_file, offering, user, tmp_path)
+
+    assert result["summary"]["completeness_rate"] is None
+    assert judged == []

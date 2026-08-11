@@ -42,7 +42,12 @@ CROSS_WEEK_PAGES = 3
 RESPONSE_SCHEMA = {
     "type": "OBJECT",
     "properties": {
-        "answer": {"type": "STRING", "description": "학생에게 보여줄 답변"},
+        "answer": {
+            "type": "STRING",
+            "description": "학생 화면에 보이는 답변 본문. 사실형 질문은 2~3문장, "
+                           "설명형 질문은 단계로 나눠 쓴다. evidence_quote와 달리 "
+                           "길이 제한이 없고 자기 말로 풀어 쓴다.",
+        },
         "evidence_page": {"type": "INTEGER", "description": "근거가 있는 페이지 번호. 없으면 0"},
         "evidence_quote": {
             "type": "STRING",
@@ -66,11 +71,30 @@ RESPONSE_SCHEMA = {
     "required": ["answer", "evidence_page", "evidence_quote", "evidence_week"],
 }
 
+# 인용 규칙만 있던 동안 모델은 답변까지 인용문처럼 한 줄로 썼다. 지시문 전체에서
+# "짧게·그대로·한 문장"이 다섯 번 나오고 "설명하라"는 한 번도 안 나왔기 때문이다.
+# 규칙이 부족했던 것이 아니라 **두 값에 대한 규칙이 분리되지 않은 것**이 문제다.
+#
+# 마지막 줄이 안전장치다. "길게 쓰라"는 지시는 없는 내용을 지어내는 경로를 여는데,
+# 그것을 여기서 막는다. 이 줄이 안 먹으면 grounding_rate가 떨어지고, 그게 이
+# 변경의 실패 신호다.
+_ANSWER_RULES = (
+    "answer 규칙 (학생 화면에 본문으로 보이는 값):\n"
+    "- 사실 하나를 묻는 질문(무엇/몇/얼마/어느)은 결론 한 문장과 그 이유 한두 "
+    "문장으로 끝낸다. 늘리지 않는다.\n"
+    "- 설명을 요구하는 질문(설명해/왜/어떻게/차이/비교/과정)은 단계나 항목으로 "
+    "나눠 쓴다. 각 단계가 무엇을 하고 왜 그렇게 하는지 적는다.\n"
+    "- 자료의 문장을 그대로 옮겨 적지 않는다. 처음 듣는 학생에게 말하듯 풀어 쓴다.\n"
+    "- 자료 여러 쪽에서 가져왔으면 해당 문장 끝에 (8쪽)처럼 쪽수를 적는다.\n"
+    "- 자료에 없는 내용으로 분량을 채우지 않는다. 자료에 있는 만큼만 쓴다.\n"
+)
+
 # 이 규칙이 없으면 모델이 자료의 떨어진 두 곳을 이어붙여 인용한다. 그러면 그
 # 인용문이 자료 어디에도 없어서 하이라이트가 실패한다 — 실측에서 성립률이
 # 3건 중 1건까지 떨어졌고, 이 문구를 넣은 뒤 6건 중 6건이 됐다.
 _QUOTE_RULES = (
-    "evidence_quote 규칙 (엄격히 지킬 것):\n"
+    "evidence_quote 규칙 (answer와 다른 값이다 — 화면 하이라이트용이라 짧고 원문 "
+    "그대로여야 한다. 아래는 answer에 적용되지 않는다):\n"
     "- 반드시 === 강의자료 === 블록의 텍스트에서 그대로 복사한다. 다른 데서 읽은 "
     "글자를 옮겨 적지 않는다.\n"
     "- 자료에서 연속으로 이어진 한 구간만 복사한다. 떨어진 두 곳을 이어붙이지 않는다.\n"
@@ -118,6 +142,7 @@ def _history_block(history):
 _GLOBAL_LAYER = (
     "대학 수업의 강의자료에 근거해 학생의 질문에 답하세요. "
     "확실하지 않으면 모른다고 답하고 추측하지 마세요.\n\n"
+    + _ANSWER_RULES + "\n"
     + _QUOTE_RULES + "\n"
 )
 
@@ -349,7 +374,8 @@ def extract_usage(response):
     }
 
 
-def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
+def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None,
+                      schema=None):
     """(응답 텍스트, usage). 이 함수가 LLM과 닿는 유일한 지점이다.
 
     cache_key는 캐시 관측(cache_probe)이 쓴다. 같은 앞부분을 쓰는 요청을 같은
@@ -363,6 +389,11 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
 
     모델 이름만 보고 업체를 고른다. 여기가 유일한 갈림길이라, 다른 생성 방식을
     재볼 때(계획 D — diffusion LM) 나머지 코드는 건드리지 않는다.
+
+    schema를 주면 그 모양으로 받는다. 기본은 RESPONSE_SCHEMA — 답변 경로는 이
+    인자를 쓰지 않으므로 동작이 조금도 바뀌지 않는다. 평가의 LLM 심판이 이걸
+    쓴다(evaluation.JUDGE_SCHEMA). 어댑터 둘은 이미 schema를 받고 없으면 스스로
+    RESPONSE_SCHEMA로 되돌리므로, 여기서는 그대로 넘긴다.
     """
     from google import genai
     from google.genai import types
@@ -371,10 +402,11 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
 
     model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
     if mercury.handles(model):
-        return mercury.call_contents(contents, model, timeout_ms=timeout_ms)
+        return mercury.call_contents(contents, model, timeout_ms=timeout_ms,
+                                     schema=schema)
     if openai_chat.handles(model):
         return openai_chat.call_contents(contents, model, timeout_ms=timeout_ms,
-                                         cache_key=cache_key)
+                                         cache_key=cache_key, schema=schema)
 
     parts = []
     for kind, payload in contents:
@@ -390,15 +422,16 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
         contents=parts,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=RESPONSE_SCHEMA,
+            response_schema=RESPONSE_SCHEMA if schema is None else schema,
         ),
     )
     return response.text or "", extract_usage(response)
 
 
-def call_model_raw(prompt, model=None):
+def call_model_raw(prompt, model=None, schema=None):
     """텍스트 하나만 보내는 경우. 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다."""
-    return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000)
+    return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000,
+                             schema=schema)
 
 
 def check_credentials(model=None):
