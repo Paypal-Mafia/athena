@@ -64,6 +64,7 @@ class ClassQuestionsView(APIView):
             conversation=conversation,
             week=week,
             content=form.validated_data["content"],
+            anchor=form.validated_data.get("anchor"),
         )
 
         # 이 주차 자료를 올려뒀으면 그 전문을 근거로 삼는다. 없으면 수업 맥락만으로 답한다.
@@ -90,7 +91,9 @@ class ClassQuestionsView(APIView):
         return Response(
             QuestionSerializer(
                 question,
-                context={"materials": {question.week: material} if material else {}},
+                # 근거가 다른 주차일 수 있다(크로스위크). 한 주차만 넘기면
+                # 그 경우 spans가 조용히 비고, 옛 화면이 근거를 못 칠한다.
+                context={"materials": _my_materials(request.user, offering)},
             ).data,
             status=status.HTTP_201_CREATED,
         )

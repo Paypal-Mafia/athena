@@ -38,7 +38,7 @@ class QuestionSerializer(serializers.ModelSerializer):
         return (answer.web_sources or []) if answer else []
 
     def get_evidence(self, obj):
-        """근거 페이지·인용문과, 읽는 사람의 자료에서 칠할 구간.
+        """근거 주차·페이지·인용문과, 읽는 사람의 자료에서 칠할 구간.
 
         spans는 **읽는 사람 본인의 자료**에서 계산한다. 자료를 안 올렸거나 남의
         질문을 보는 경우 빈 목록이 되고, 화면은 페이지 이동까지만 한다.
@@ -47,17 +47,45 @@ class QuestionSerializer(serializers.ModelSerializer):
         if not answer or not answer.evidence_page:
             return None
 
-        material = (self.context.get("materials") or {}).get(obj.week)
+        # 근거가 다른 주차에 있을 수 있다(크로스위크). 그때 질문의 주차에서
+        # 구간을 찾으면 엉뚱한 페이지의 글자를 칠한다.
+        week = answer.evidence_week or obj.week
+        material = (self.context.get("materials") or {}).get(week)
         spans = []
         if material:
             spans = locate_evidence(
                 material.page_text(answer.evidence_page), answer.evidence_quote
             )
         return {
+            "week": week,
             "page": answer.evidence_page,
             "quote": answer.evidence_quote,
             "spans": [list(span) for span in spans],
         }
+
+
+class AnchorAtSerializer(serializers.Serializer):
+    """메모 카드가 놓인 자리. 슬라이드 **밖**이 정상이다 — 카드는 옆에 뜬다."""
+
+    u = serializers.FloatField(min_value=-10, max_value=10)
+    v = serializers.FloatField(min_value=-10, max_value=10)
+
+
+class AnchorSerializer(serializers.Serializer):
+    """학생이 가리킨 자리.
+
+    text는 프롬프트에 그대로 실린다. 길이 상한이 곧 프롬프트 예산이므로
+    프론트의 MAX_ANCHOR(src/pages/anchorText.js)와 **같은 값이어야 한다** —
+    어긋나면 학생이 정상적으로 찍은 자리가 400으로 튕긴다.
+    """
+
+    week = serializers.IntegerField(min_value=MIN_WEEK, max_value=MAX_WEEK)
+    page = serializers.IntegerField(min_value=1)
+    # 핀은 슬라이드 위에 꽂힌다. 0~1 밖이면 화면이 만들어낸 좌표가 아니다.
+    u = serializers.FloatField(min_value=0, max_value=1)
+    v = serializers.FloatField(min_value=0, max_value=1)
+    text = serializers.CharField(max_length=400, allow_blank=True, trim_whitespace=False)
+    at = AnchorAtSerializer(required=False)
 
 
 class ArchivedQuestionSerializer(QuestionSerializer):
@@ -73,6 +101,8 @@ class ArchivedQuestionSerializer(QuestionSerializer):
 class QuestionCreateSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=2000)
     week = serializers.IntegerField(min_value=MIN_WEEK, max_value=MAX_WEEK)
+    # 캔버스에서 온 질문만 앵커가 있다. 기존 화면은 안 보낸다.
+    anchor = AnchorSerializer(required=False)
 
 
 class ConversationSerializer(serializers.Serializer):

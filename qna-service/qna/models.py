@@ -32,6 +32,15 @@ class Question(models.Model):
     archived_content = models.TextField("아카이브용 질문", blank=True)
     # 사소하거나 중복이라 후배에게 보일 가치가 없다고 판단된 질문은 내린다.
     archived = models.BooleanField("아카이브 노출", default=True)
+    # 학생이 슬라이드에서 가리킨 자리. {"week", "page", "u", "v", "text", "at"}
+    #
+    # 좌표는 픽셀이 아니라 **페이지 정규화 0~1**이다. pdf.js를 다른 배율로 다시
+    # 그리는 순간(줌 정착, 창 크기 변경, 다른 기기) 픽셀 좌표는 전부 거짓말이
+    # 된다 — spans를 픽셀이 아니라 문자 오프셋으로 잡은 것과 같은 이유다.
+    #
+    # 새 모델을 만들지 않는 이유: 질문과 1:1이고 따로 조회될 일이 없다.
+    # null 허용은 기존 행과 기존 /class/:id 화면에서 온 질문 때문이다.
+    anchor = models.JSONField("가리킨 자리", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -249,6 +258,12 @@ class Answer(models.Model):
     question = models.OneToOneField(Question, on_delete=models.CASCADE,
                                     related_name="answer")
     content = models.TextField("답변 내용")
+    # 근거가 있는 주차. None이면 질문의 주차다.
+    #
+    # 크로스위크 답변이 다른 주차 자료를 근거로 삼을 수 있게 되면서 필요해졌다.
+    # 이게 없으면 화면이 질문의 주차를 근거 주차로 착각해 엉뚱한 슬라이드를 연다.
+    # 기존 행은 전부 질문과 같은 주차였으므로 null이 그대로 맞다.
+    evidence_week = models.PositiveSmallIntegerField("근거 주차", null=True, blank=True)
     evidence_page = models.PositiveSmallIntegerField("근거 페이지", null=True, blank=True)
     evidence_quote = models.TextField("근거 인용문", blank=True)
     # 옛 행은 모두 자료 기반이었으므로 기본값이 그대로 맞다.
