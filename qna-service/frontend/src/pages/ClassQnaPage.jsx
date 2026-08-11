@@ -11,6 +11,26 @@ import { fetchSeniorQuestions } from "./seniorArchive";
 
 const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
 
+/** 선배 질문 한 줄. 쪽에 붙은 것과 못 붙은 것이 같은 모양이어야 한다 —
+ * 다르게 그리면 차이가 "쪽을 못 찾았다"가 아니라 "덜 중요하다"로 읽힌다.
+ * 어느 무리에 속하는지는 위에 붙은 제목이 말한다.
+ */
+function SeniorItem({ question }) {
+  return (
+    <li className="list-item senior-item">
+      <p className="q">{question.content}</p>
+      {/* 인용문을 글자로 보여준다. 이 문장이 내 자료에서 실제로 찾아졌다는 것이
+          이 질문이 여기 있는 이유 전부다 — 근거를 말하지 않으면 왜 이 쪽인지
+          알 수 없다. 쪽을 못 찾은 질문에는 인용문도 없어 이 줄이 빠진다. */}
+      {question.evidence?.quote && <p className="hint">“{question.evidence.quote}”</p>}
+      {question.answer && <p className="caption">{question.answer}</p>}
+      <span className="caption senior-when">
+        선배 · {question.semester ?? "지난 학기"}
+      </span>
+    </li>
+  );
+}
+
 /** 수업용 화면 — 수업을 듣는 중에 묻고 답을 받는다.
  *
  * 왼쪽은 이 주차 강의자료, 오른쪽은 오늘 대화와 질문 입력이다. 답변이 도착하면
@@ -78,19 +98,27 @@ export default function ClassQnaPage() {
     return () => { ignore = true; };
   }, [id, week]);
 
-  /** 지금 보고 있는 쪽에 선배가 남긴 질문.
+  /** 이 주차 선배 질문을 둘로 가른다 — 지금 쪽에 붙는 것과 쪽을 못 찾은 것.
    *
-   * 쪽 단위다. 예전 「선배들이 이 주차에 많이 한 질문」 토글은 주차 단위였고,
-   * 그래서 12쪽에서 막힌 학생에게 아무 관계 없는 5건을 보여줬다. 지금 보는
-   * 자리로 좁혀야 값을 한다.
+   * `here`는 쪽 단위다. 예전 「선배들이 이 주차에 많이 한 질문」 토글은 주차
+   * 단위였고, 그래서 12쪽에서 막힌 학생에게 아무 관계 없는 5건을 보여줬다.
+   * 지금 보는 자리로 좁혀야 값을 한다.
    *
-   * 자리를 못 찾은 선배 질문은 여기 들어오지 않는다(reviewCards). 쪽 번호로
-   * 물러나면 다른 PDF의 번호를 내 슬라이드에 붙이게 된다.
+   * `lost`는 서버가 인용문을 내 자료에서 못 찾은 것이다(evidence: null). 이것도
+   * **버리지 않는다.** 한동안 버렸는데, 실제 데이터에서 지난 학기 답변 대부분이
+   * 인용문 없이 쌓여 있어서(계보 개설 6건 전부) 선배 기록이 화면에서 통째로
+   * 사라졌다. 막아야 하는 것은 "다른 PDF의 쪽 번호를 내 슬라이드에 붙이는 일"인데
+   * 쪽 없이 목록으로 두는 것은 그 실패가 아니다 — 아무 쪽도 주장하지 않는다.
+   *
+   * 폐기한 주차 토글로 돌아가는 것도 아니다. 그 토글은 화면의 자리를 상시로
+   * 차지하면서 지금 쪽과 무관한 목록을 들이밀었다. 여기서는 개수 하나로 접혀
+   * 있고, 열면 지금 쪽에 붙는 것이 먼저 나오고, 쪽을 못 찾았다는 사실이 적힌다.
    */
-  const seniorsHere = useMemo(() => {
-    const { byPage } = groupQuestionsByPage({ seniors, week });
-    return byPage[viewerPage]?.cards ?? [];
+  const { here: seniorsHere, lost: seniorsLost } = useMemo(() => {
+    const { byPage, unplacedSeniors } = groupQuestionsByPage({ seniors, week });
+    return { here: byPage[viewerPage]?.cards ?? [], lost: unplacedSeniors };
   }, [seniors, week, viewerPage]);
+  const seniorCount = seniorsHere.length + seniorsLost.length;
 
   // 쪽이 바뀌면 시트를 접는다. 안 접으면 3쪽 질문 목록이 열린 채로 7쪽 위에
   // 떠서, 보는 사람은 그것을 7쪽의 질문으로 읽는다.
@@ -210,12 +238,12 @@ export default function ClassQnaPage() {
                   나온다 — 실측상 쪽의 3/4가 0건이라, 자리를 상시로 잡아두면
                   대부분 빈 칸이 되고 정작 있을 때의 신호가 묻힌다.
                   0건일 때는 아무 말도 하지 않는다. */}
-              {seniorsHere.length > 0 && (
+              {seniorCount > 0 && (
                 <button type="button"
                         className={`senior-chip${sheetOpen ? " is-open" : ""}`}
                         aria-expanded={sheetOpen}
                         onClick={() => setSheetOpen((open) => !open)}>
-                  선배 {seniorsHere.length}건
+                  선배 {seniorCount}건
                 </button>
               )}
             </div>
@@ -238,30 +266,37 @@ export default function ClassQnaPage() {
 
             {/* 아래에서 올라오는 시트. 자료 위쪽은 계속 보인다 — 선배가 무엇을
                 물었는지 읽는 동안에도 자기가 보던 슬라이드가 눈에 있어야 한다. */}
-            {sheetOpen && seniorsHere.length > 0 && (
+            {sheetOpen && seniorCount > 0 && (
               <div className="senior-sheet">
                 <div className="senior-sheet-head">
-                  <span className="overline">이 쪽에서 선배들이 막힌 곳</span>
+                  <span className="overline">
+                    {seniorsHere.length > 0 ? "이 쪽에서 선배들이 막힌 곳" : "선배 질문"}
+                  </span>
                   <button type="button" className="senior-sheet-close"
                           onClick={() => setSheetOpen(false)}>닫기 ✕</button>
                 </div>
-                <ul className="list">
-                  {seniorsHere.map((question) => (
-                    <li key={question.id} className="list-item senior-item">
-                      <p className="q">{question.content}</p>
-                      {/* 인용문을 글자로 보여준다. 이 문장이 내 자료에서 실제로
-                          찾아졌다는 것이 이 질문이 여기 있는 이유 전부다 —
-                          근거를 말하지 않으면 왜 이 쪽인지 알 수 없다. */}
-                      {question.evidence?.quote && (
-                        <p className="hint">“{question.evidence.quote}”</p>
-                      )}
-                      {question.answer && <p className="caption">{question.answer}</p>}
-                      <span className="caption senior-when">
-                        선배 · {question.semester ?? "지난 학기"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                {seniorsHere.length > 0 && (
+                  <ul className="list">
+                    {seniorsHere.map((question) => (
+                      <SeniorItem key={question.id} question={question} />
+                    ))}
+                  </ul>
+                )}
+                {/* 쪽을 못 찾은 것은 **아래에, 그 사실을 적어서** 둔다. 위에 섞으면
+                    보는 사람이 지금 쪽의 질문으로 읽고, 그게 막으려던 오해다. */}
+                {seniorsLost.length > 0 && (
+                  <div className="senior-lost">
+                    <span className="overline">쪽을 못 찾은 질문 {seniorsLost.length}건</span>
+                    <p className="caption">
+                      선배와 지금 자료가 다른 판일 수 있어요. 쪽을 짐작해 붙이지 않습니다.
+                    </p>
+                    <ul className="list">
+                      {seniorsLost.map((question) => (
+                        <SeniorItem key={question.id} question={question} />
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </section>

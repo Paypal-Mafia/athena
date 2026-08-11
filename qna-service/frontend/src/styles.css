@@ -462,6 +462,15 @@ select { width: auto; padding: 8px 12px; }
 .senior-item .caption { display: block; margin-top: 6px; }
 .senior-when { color: var(--muted); }
 
+/* 쪽을 못 찾은 선배 질문. 점선으로 "이 자료의 어디인지는 확정되지 않았다"를
+   형태로도 말한다 — 글로만 적으면 훑는 눈은 위 목록과 같은 것으로 읽는다. */
+.senior-lost {
+  margin-top: 6px;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+.senior-lost > .caption { display: block; margin: 3px 0 0; }
+
 /* 대화가 쌓여도 질문 입력은 늘 보여야 한다. 열 전체가 화면 높이에 묶여 있고,
    늘어나는 것은 대화 목록 안쪽뿐이다. */
 .workspace-side {

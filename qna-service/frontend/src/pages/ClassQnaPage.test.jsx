@@ -196,16 +196,43 @@ describe("ClassQnaPage", () => {
     await waitFor(() => expect(screen.queryByText(/removeMin이 느리지/)).toBeNull());
   });
 
-  it("자리를 못 찾은 선배 질문은 아무 쪽에도 띄우지 않는다", async () => {
-    // 서버가 인용문을 내 자료에서 못 찾으면 evidence가 null로 온다. 쪽 번호로
-    // 물러나면 다른 PDF의 번호를 내 슬라이드에 붙이게 된다.
+  it("자리를 못 찾은 선배 질문도 버리지 않는다", async () => {
+    // 실제 데이터에서 지난 학기 답변 대부분이 인용문 없이 쌓여 있었고, 그것을
+    // 버리는 동안 선배 기록이 화면에서 통째로 사라졌다. 쪽 없이 두는 것은
+    // "다른 PDF의 번호를 내 슬라이드에 붙이는" 실패가 아니다.
     mockBackend({ material: MATERIAL, seniors: [{ ...SENIOR, evidence: null }] });
-    renderPage();
+    const { container } = renderPage();
+    await waitFor(() => screen.getByText("1 / 3"));
+
+    // 쪽과 무관하므로 1쪽에서도 이미 세어진다
+    await waitFor(() => screen.getByRole("button", { name: "선배 1건" }));
+    fireEvent.click(screen.getByRole("button", { name: "선배 1건" }));
+
+    const sheet = within(container.querySelector(".senior-sheet"));
+    expect(sheet.getByText(/removeMin이 느리지/)).toBeInTheDocument();
+    // 모른다는 사실이 적혀 있어야 한다 — 안 적으면 "이 쪽의 질문"으로 읽힌다
+    expect(sheet.getByText(/쪽을 못 찾은 질문 1건/)).toBeInTheDocument();
+    expect(sheet.queryByText("이 쪽에서 선배들이 막힌 곳")).toBeNull();
+  });
+
+  it("쪽을 찾은 것과 못 찾은 것을 섞지 않는다", async () => {
+    // 섞으면 못 찾은 질문이 지금 쪽의 질문으로 읽힌다 — 막으려던 오해 그대로다.
+    mockBackend({
+      material: MATERIAL,
+      seniors: [SENIOR, { ...SENIOR, id: 92, content: "자리를 못 찾은 질문", evidence: null }],
+    });
+    const { container } = renderPage();
     await waitFor(() => screen.getByText("1 / 3"));
     fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
+    await waitFor(() => screen.getByRole("button", { name: "선배 2건" }));
+    fireEvent.click(screen.getByRole("button", { name: "선배 2건" }));
 
-    await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: /선배 \d+건/ })).toBeNull();
+    const sheet = within(container.querySelector(".senior-sheet"));
+    expect(sheet.getByText("이 쪽에서 선배들이 막힌 곳")).toBeInTheDocument();
+    // 못 찾은 것은 그 제목 아래가 아니라 자기 무리 안에 있다
+    const lost = within(container.querySelector(".senior-lost"));
+    expect(lost.getByText("자리를 못 찾은 질문")).toBeInTheDocument();
+    expect(lost.queryByText(/removeMin이 느리지/)).toBeNull();
   });
 
   it("수업 정보를 머리띠 한 줄에 담는다", async () => {
