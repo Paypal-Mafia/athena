@@ -5,6 +5,7 @@ import Nav from "../Nav";
 
 export default function HomePage() {
   const [classes, setClasses] = useState(null); // null = 불러오는 중
+  const [teaching, setTeaching] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -14,6 +15,11 @@ export default function HomePage() {
         setClasses([]);
         setError(err instanceof ApiError ? flattenErrors(err.data) : "서버에 연결할 수 없어요.");
       });
+    // 교수는 자기 수업에 수강등록하지 않으므로 위 목록에 안 나온다. 이 섹션이
+    // 없으면 리포트 화면까지 갈 길이 아예 없다. 학생에게는 늘 빈 배열이 와서
+    // 아래 블록이 그려지지 않는다 - 빈 카드를 보여주면 자기가 뭘 잘못한 줄 안다.
+    // 실패해도 위 목록은 멀쩡해야 하므로 이 오류는 화면에 올리지 않는다.
+    api("GET", "/classes/teaching").then(setTeaching).catch(() => setTeaching([]));
   }, []);
 
   return (
@@ -26,6 +32,29 @@ export default function HomePage() {
         </header>
 
         {error && <p className="error">{error}</p>}
+
+        {teaching.length > 0 && (
+          <div className="card teaching-card">
+            <div className="card-pad report-head">
+              <strong>가르치는 수업</strong>
+              <span className="caption">학생들이 어디서 막혔는지 봅니다</span>
+            </div>
+            <ul className="list">
+              {teaching.map((offering) => (
+                <li key={offering.id} className="list-item class-row">
+                  <div className="row between">
+                    <span className="class-name">{offering.name}</span>
+                    <span className="chip">{offering.section}분반</span>
+                  </div>
+                  <div className="class-actions">
+                    <Link to={`/class/${offering.id}/report`} state={{ offering }}
+                          className="btn btn-sm">주차별 리포트</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {classes === null || error ? null : classes.length === 0 ? (
           <div className="card card-pad empty">

@@ -839,3 +839,64 @@ select { width: auto; padding: 8px 12px; }
   background: var(--evidence-bg);
   color: var(--evidence-ink);
 }
+
+/* 교수용 주차 리포트 (ReportPage).
+
+   막대에 인디고를 쓰지 않는다 — 인디고는 인터랙티브 전용이고 이 막대는 읽는
+   값이다. 근거 호박색도 아니다(그건 "여기가 근거"라는 뜻이다). 그래서 새 색을
+   만들지 않고 중성 램프의 --ink-2를 채움으로, --line을 트랙으로 쓴다. 순위는
+   길이로 읽히므로 색이 할 일이 없다. */
+.week-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.report-summary p {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+.report-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.concept-row .concept-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.concept-bar {
+  height: 6px;
+  margin: 8px 0 10px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.concept-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink-2);
+}
+
+.concept-questions {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.concept-questions li {
+  margin: 2px 0;
+  line-height: 1.55;
+}
+
+.teaching-card {
+  margin-bottom: 16px;
+}
