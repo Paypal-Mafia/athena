@@ -349,8 +349,13 @@ def extract_usage(response):
     }
 
 
-def call_contents_raw(contents, model=None, timeout_ms=60_000):
+def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
     """(응답 텍스트, usage). 이 함수가 LLM과 닿는 유일한 지점이다.
+
+    cache_key는 캐시 관측(cache_probe)이 쓴다. 같은 앞부분을 쓰는 요청을 같은
+    캐시로 몰아주는 값인데 **OpenAI에만 있다** — Gemini는 프리픽스 해시로 알아서
+    묶고, Mercury는 캐시 자체가 관측되지 않았다. 지원하지 않는 쪽에서는 조용히
+    무시한다: 답변 경로는 이 인자를 쓰지 않으므로 동작이 조금도 바뀌지 않는다.
 
     contents는 [(종류, 내용)] — build_contents가 만든 모양. PDF가 섞여 있으면
     파트로 나눠 보낸다. 자료 원본까지 실으면 요청이 커져서 기본 제한시간을
@@ -362,11 +367,14 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000):
     from google import genai
     from google.genai import types
 
-    from qna.services import mercury
+    from qna.services import mercury, openai_chat
 
     model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
     if mercury.handles(model):
         return mercury.call_contents(contents, model, timeout_ms=timeout_ms)
+    if openai_chat.handles(model):
+        return openai_chat.call_contents(contents, model, timeout_ms=timeout_ms,
+                                         cache_key=cache_key)
 
     parts = []
     for kind, payload in contents:
@@ -399,11 +407,13 @@ def check_credentials(model=None):
     30문항을 다 태우고 나서 "키가 없습니다"를 30번 보는 건 낭비다. 어느 업체
     키가 필요한지는 모델 이름이 정하므로, 부르는 쪽은 여기만 물으면 된다.
     """
-    from qna.services import mercury
+    from qna.services import mercury, openai_chat
 
     model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
     if mercury.handles(model):
         mercury.check_credentials()
+    elif openai_chat.handles(model):
+        openai_chat.check_credentials()
     elif not os.environ.get("GEMINI_API_KEY"):
         raise RuntimeError("GEMINI_API_KEY가 없습니다.")
 
