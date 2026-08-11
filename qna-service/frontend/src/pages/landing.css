@@ -1,0 +1,596 @@
+@import url("https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;900&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap");
+
+/* 아테네 랜딩 — 앱 본체(Genesis, 라이트)와 별개의 다크 계기판 월드.
+   전 선택자가 .landing 아래로 스코프되어 앱 스타일에 새지 않는다.
+   금색은 장식이 아니라 제품 진실이다 — 앱이 근거를 칠하는 하이라이트가
+   호박색(--evidence-bg)이고, 아테나의 금이 같은 계열이라 하나로 묶었다. */
+
+.landing {
+  --l-bg: #0a0e12;
+  --l-bg-2: #10161d;
+  --l-bg-3: #161f29;
+  --l-ink: #eaeff3;
+  /* 보조 텍스트는 회색이 아니라 금색 색상환에서 끌어온 웜 그레이 —
+     #ABA48E는 #0A0E12 위 대비 7.9:1 */
+  --l-ink-2: #aba48e;
+  --l-gold: #f2c74e;
+  --l-gold-bright: #ffdd75;
+  --l-gold-dim: rgba(242, 199, 78, 0.13);
+  --l-fail: #ff6b5e;
+  --l-line: rgba(234, 239, 243, 0.16);
+  --l-line-soft: rgba(234, 239, 243, 0.07);
+  --l-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  --l-disp: "Gothic A1", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --l-ease: cubic-bezier(0.16, 1, 0.3, 1); /* 기계적 감속 — 탄성 없음 */
+
+  font-family: var(--l-disp);
+  background:
+    linear-gradient(rgba(234, 239, 243, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(234, 239, 243, 0.025) 1px, transparent 1px),
+    var(--l-bg);
+  background-size: 72px 72px, 72px 72px, auto;
+  color: var(--l-ink);
+  min-height: 100svh;
+  line-height: 1.7;
+  font-size: 16px;
+  overflow-x: clip;
+}
+
+html:has(.landing) {
+  scrollbar-color: #2a3440 #0a0e12;
+  background: #0a0e12;
+}
+
+.landing ::selection {
+  background: var(--l-gold);
+  color: #0a0e12;
+}
+
+.landing :focus-visible {
+  outline: 2px solid var(--l-gold);
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+
+.landing a {
+  color: inherit;
+  text-decoration: none;
+  font-weight: inherit;
+}
+
+.l-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.l-skip {
+  position: fixed;
+  top: -48px;
+  left: 24px;
+  z-index: 60;
+  background: var(--l-gold);
+  color: #0a0e12;
+  font: 700 13px/1 var(--l-mono);
+  padding: 12px 16px;
+  transition: top 0.2s var(--l-ease);
+}
+.l-skip:focus-visible { top: 24px; }
+
+/* ── HUD 프레임: 뷰포트를 두르는 1px 계기판 테두리 ─────────────────── */
+.l-frame {
+  position: fixed;
+  inset: 10px;
+  border: 1px solid var(--l-line-soft);
+  pointer-events: none;
+  z-index: 50;
+}
+.l-frame i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--l-gold);
+}
+.l-frame i:nth-child(1) { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.l-frame i:nth-child(2) { top: -1px; right: -1px; border-top-width: 1px; border-right-width: 1px; }
+.l-frame i:nth-child(3) { bottom: -1px; left: -1px; border-bottom-width: 1px; border-left-width: 1px; }
+.l-frame i:nth-child(4) { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
+.l-frame b {
+  position: absolute;
+  font: 400 10px/1 var(--l-mono);
+  letter-spacing: 0.14em;
+  color: var(--l-ink-2);
+  background: var(--l-bg);
+  padding: 0 8px;
+}
+.l-frame .fa { top: -5px; left: 28px; }
+.l-frame .fb { top: -5px; right: 28px; color: var(--l-gold); }
+.l-frame .fc { bottom: -5px; left: 28px; }
+.l-frame .fd { bottom: -5px; right: 28px; }
+
+/* ── 네비: 접히는 미니멀 바 ────────────────────────────────────────── */
+.l-nav {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 28px;
+  background: linear-gradient(rgba(10, 14, 18, 0.92), rgba(10, 14, 18, 0.75) 70%, transparent);
+  transition: transform 0.45s var(--l-ease);
+}
+.l-nav.is-hidden { transform: translateY(-110%); }
+.l-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 900;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.l-brand svg { display: block; }
+.l-brand .en {
+  font: 500 10px/1 var(--l-mono);
+  letter-spacing: 0.22em;
+  color: var(--l-ink-2);
+  margin-top: 3px;
+}
+.l-login {
+  font: 500 13px/1 var(--l-mono);
+  letter-spacing: 0.08em;
+  color: var(--l-ink);
+  border: 1px solid var(--l-line);
+  padding: 10px 18px;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.l-login:hover {
+  border-color: var(--l-gold);
+  color: var(--l-gold-bright);
+  background: var(--l-gold-dim);
+}
+
+/* ── 공통 섹션 리듬 ────────────────────────────────────────────────── */
+.landing main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 48px);
+}
+.landing section { padding: clamp(72px, 11vh, 128px) 0; }
+.landing h2 {
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  margin: 0 0 18px;
+  text-wrap: balance;
+}
+.landing .lede {
+  color: var(--l-ink-2);
+  max-width: 58ch;
+  margin: 0 0 44px;
+}
+
+/* 등장 모션: 한 가지 문법 — 아래에서 6px, 클립이 걷히며. 기본은 보임. */
+.l-reveal > * { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .l-reveal > * {
+    opacity: 0;
+    transform: translateY(6px);
+    clip-path: inset(0 0 12% 0);
+    transition:
+      opacity 0.7s var(--l-ease),
+      transform 0.7s var(--l-ease),
+      clip-path 0.7s var(--l-ease);
+  }
+  .l-reveal.is-in > * {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  .l-reveal.is-in > *:nth-child(2) { transition-delay: 0.08s; }
+  .l-reveal.is-in > *:nth-child(3) { transition-delay: 0.16s; }
+  .l-reveal.is-in > *:nth-child(4) { transition-delay: 0.24s; }
+  .l-reveal.is-in > *:nth-child(5) { transition-delay: 0.32s; }
+}
+
+/* ── 히어로 ────────────────────────────────────────────────────────── */
+.l-hero {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  padding-top: 96px !important;
+}
+.l-hero h1 {
+  font-size: clamp(34px, 5.2vw, 64px);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.22;
+  margin: 0 0 22px;
+}
+.l-hero h1 em {
+  font-style: normal;
+  color: var(--l-gold);
+}
+.l-hero .sub {
+  color: var(--l-ink-2);
+  font-size: 17px;
+  max-width: 44ch;
+  margin: 0 0 36px;
+}
+.l-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.l-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 14px/1 var(--l-disp);
+  letter-spacing: 0.02em;
+  padding: 16px 26px;
+  border: 1px solid var(--l-gold);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.l-btn.solid {
+  background: var(--l-gold);
+  color: #14100a;
+}
+.l-btn.solid:hover { background: var(--l-gold-bright); border-color: var(--l-gold-bright); }
+.l-btn.ghost {
+  border-color: var(--l-line);
+  color: var(--l-ink);
+}
+.l-btn.ghost:hover {
+  border-color: var(--l-gold);
+  color: var(--l-gold-bright);
+  background: var(--l-gold-dim);
+}
+.l-btn .tick { font-family: var(--l-mono); font-weight: 400; color: currentColor; }
+
+/* 히어로 계기: 문서 스캔 패널. 부엉이가 위에서 지켜본다. */
+.l-instrument { position: relative; }
+.l-owl-watermark {
+  position: absolute;
+  top: -72px;
+  right: -8px;
+  opacity: 0.14;
+  pointer-events: none;
+}
+.l-scan {
+  position: relative;
+  background: var(--l-bg-2);
+  border: 1px solid var(--l-line);
+  padding: 0;
+}
+/* 메안더(그리스 문양) 헤더 보더 — 아테나의 서명을 공학 그래머로 */
+.l-meander {
+  height: 9px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9' viewBox='0 0 18 9'%3E%3Cpath d='M1 8V1h16v4h-9V5h5' fill='none' stroke='%23f2c74e' stroke-opacity='.45' stroke-width='1'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  border-bottom: 1px solid var(--l-line-soft);
+}
+.l-scan-head {
+  display: flex;
+  justify-content: space-between;
+  font: 500 11px/1 var(--l-mono);
+  letter-spacing: 0.12em;
+  color: var(--l-ink-2);
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--l-line-soft);
+}
+.l-scan-head .live { color: var(--l-gold); }
+.l-doc {
+  position: relative;
+  padding: 24px 18px;
+  display: grid;
+  gap: 11px;
+  overflow: hidden;
+}
+.l-doc-line {
+  height: 8px;
+  background: rgba(234, 239, 243, 0.13);
+  border-radius: 1px;
+  position: relative;
+  transition: background 0.35s var(--l-ease);
+}
+.l-doc-line.on {
+  background: var(--l-gold);
+  box-shadow: 0 2px 14px rgba(242, 199, 78, 0.35);
+}
+.l-doc-line.bad { background: var(--l-fail); box-shadow: 0 2px 14px rgba(255, 107, 94, 0.3); }
+/* 포커스 브래킷: 활성 줄을 무는 꺾쇠 */
+.l-doc-line.on::before,
+.l-doc-line.on::after,
+.l-doc-line.bad::before,
+.l-doc-line.bad::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 6px;
+  border: 1px solid currentColor;
+  color: var(--l-gold);
+}
+.l-doc-line.bad::before, .l-doc-line.bad::after { color: var(--l-fail); }
+.l-doc-line.on::before, .l-doc-line.bad::before { left: -8px; border-right: 0; }
+.l-doc-line.on::after, .l-doc-line.bad::after { right: -8px; border-left: 0; }
+/* 스윕: 위→아래로 훑는 금색 주사선 */
+.l-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--l-gold) 30%, var(--l-gold) 70%, transparent);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-scan.animating .l-sweep {
+    opacity: 0.55;
+    animation: l-sweep 5.6s linear infinite;
+  }
+}
+@keyframes l-sweep {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(300px); }
+}
+.l-scan-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 12px/1.4 var(--l-mono);
+  padding: 14px 18px;
+  border-top: 1px solid var(--l-line-soft);
+  color: var(--l-ink-2);
+  min-height: 46px;
+}
+.l-scan-foot .st { letter-spacing: 0.06em; }
+.l-scan-foot .st.ok { color: var(--l-gold); }
+.l-scan-foot .st.fail { color: var(--l-fail); }
+.l-caret {
+  width: 7px;
+  height: 13px;
+  background: var(--l-gold);
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-caret { animation: l-blink 1.1s steps(2, start) infinite; }
+}
+@keyframes l-blink { to { visibility: hidden; } }
+
+/* ── 텔레메트리 스트립 ─────────────────────────────────────────────── */
+.l-telemetry {
+  border-top: 1px solid var(--l-line);
+  border-bottom: 1px solid var(--l-line);
+  padding: 0 !important;
+}
+.l-tele-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.l-readout {
+  padding: 40px 28px 36px;
+  border-left: 1px solid var(--l-line-soft);
+}
+.l-readout:first-child { border-left: 0; }
+.l-readout .val {
+  font: 700 clamp(30px, 3.6vw, 44px)/1.1 var(--l-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--l-gold);
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.l-readout .unit {
+  font-size: 0.45em;
+  font-weight: 500;
+  color: var(--l-ink-2);
+  letter-spacing: 0.08em;
+}
+.l-readout .lab {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--l-ink);
+}
+.l-tele-caption {
+  text-align: right;
+  font: 400 12px/1 var(--l-mono);
+  letter-spacing: 0.1em;
+  color: var(--l-ink-2);
+  padding: 0 28px 18px;
+}
+
+/* ── 세 단계 파이프라인 ────────────────────────────────────────────── */
+.l-step {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(28px, 4vw, 64px);
+  align-items: center;
+  padding: 44px 0;
+  position: relative;
+}
+.l-step + .l-step { border-top: 1px solid var(--l-line-soft); }
+.l-step h3 {
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+}
+.l-step h3 .seq {
+  font: 400 13px/1 var(--l-mono);
+  letter-spacing: 0.14em;
+  color: var(--l-gold);
+  margin-right: 14px;
+  vertical-align: 3px;
+}
+.l-step p { color: var(--l-ink-2); margin: 0; max-width: 46ch; }
+.l-step p b { color: var(--l-ink); font-weight: 700; }
+.l-diagram {
+  background: var(--l-bg-2);
+  border: 1px solid var(--l-line-soft);
+  padding: 22px;
+}
+.l-diagram svg { display: block; width: 100%; height: auto; }
+/* 다이어그램 배선: 흐르는 점선 — 파이프라인이 실제로 돈다 */
+@media (prefers-reduced-motion: no-preference) {
+  .is-in .l-flow {
+    stroke-dasharray: 6 5;
+    animation: l-flow 1.4s linear infinite;
+  }
+}
+@keyframes l-flow { to { stroke-dashoffset: -22; } }
+
+/* 칩: 제품의 실제 상태 라벨 */
+.l-chip {
+  font: 500 10.5px/1 var(--l-mono);
+  letter-spacing: 0.1em;
+}
+
+/* ── 실측 비교 ─────────────────────────────────────────────────────── */
+.l-proof-panel {
+  border: 1px solid var(--l-line);
+  background: var(--l-bg-2);
+}
+.l-proof-head {
+  display: grid;
+  grid-template-columns: minmax(120px, 2fr) 5fr 5fr;
+  gap: 18px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--l-line-soft);
+  font: 500 11px/1.4 var(--l-mono);
+  letter-spacing: 0.12em;
+  color: var(--l-ink-2);
+}
+.l-proof-head .win { color: var(--l-gold); }
+.l-proof-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 2fr) 5fr 5fr;
+  gap: 18px;
+  padding: 26px 24px;
+  align-items: center;
+}
+.l-proof-row + .l-proof-row { border-top: 1px solid var(--l-line-soft); }
+.l-proof-row .metric { font-weight: 700; font-size: 15px; }
+.l-proof-row .metric small {
+  display: block;
+  font: 400 11px/1.6 var(--l-mono);
+  color: var(--l-ink-2);
+  letter-spacing: 0.04em;
+}
+.l-bar { display: grid; gap: 7px; }
+.l-bar .num {
+  font: 500 15px/1 var(--l-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--l-ink-2);
+}
+.l-bar.win .num { color: var(--l-gold); font-weight: 700; }
+.l-bar .track {
+  height: 10px;
+  background: var(--l-line-soft);
+  overflow: hidden;
+}
+.l-bar .fill {
+  display: block;
+  height: 100%;
+  width: var(--w);
+  background: rgba(234, 239, 243, 0.35);
+}
+.l-bar.win .fill { background: var(--l-gold); }
+/* width가 아니라 scaleX를 움직인다 — 레이아웃 스래시 없이 합성만 탄다 */
+@media (prefers-reduced-motion: no-preference) {
+  .l-bar .fill {
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 1.1s var(--l-ease) 0.15s;
+  }
+  .is-in .l-bar .fill { transform: scaleX(1); }
+}
+.l-proof-note {
+  margin: 22px 2px 0;
+  color: var(--l-ink-2);
+  font-size: 14px;
+  max-width: 62ch;
+}
+.l-proof-note b { color: var(--l-ink); }
+
+/* ── 푸터 ──────────────────────────────────────────────────────────── */
+.l-footer {
+  margin-top: 40px;
+  border-top: 1px solid var(--l-line);
+  /* 기둥 세로 홈(fluting) — 파르테논의 질감을 하어라인으로 */
+  background:
+    repeating-linear-gradient(90deg, var(--l-line-soft) 0 1px, transparent 1px 18px),
+    var(--l-bg);
+  padding: clamp(56px, 9vh, 110px) clamp(20px, 4vw, 48px) 56px;
+}
+.l-footer-inner { max-width: 1120px; margin: 0 auto; }
+.l-wordmark {
+  font-size: clamp(64px, 15vw, 176px);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  margin: 0;
+  color: var(--l-ink);
+}
+.l-wordmark .dot { color: var(--l-gold); }
+.l-footer .creed {
+  margin: 20px 0 0;
+  font-size: clamp(16px, 1.8vw, 20px);
+  font-weight: 700;
+  color: var(--l-gold);
+}
+.l-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 48px;
+  border-top: 1px solid var(--l-line-soft);
+  padding-top: 24px;
+}
+.l-footer-links { display: flex; gap: 26px; }
+.l-footer-links a {
+  font: 500 13px/1 var(--l-mono);
+  letter-spacing: 0.08em;
+  color: var(--l-ink-2);
+  transition: color 0.2s;
+}
+.l-footer-links a:hover { color: var(--l-gold-bright); }
+.l-colophon {
+  font: 400 11px/1.8 var(--l-mono);
+  letter-spacing: 0.12em;
+  color: var(--l-ink-2);
+}
+
+/* ── 반응형 ────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .l-hero {
+    grid-template-columns: 1fr;
+    padding-top: 120px !important;
+    min-height: auto;
+  }
+  .l-frame .fa, .l-frame .fc, .l-frame .fd { display: none; }
+  .l-step { grid-template-columns: 1fr; gap: 20px; }
+  .l-step .l-diagram { order: 2; }
+  .l-proof-head { display: none; }
+  .l-proof-row { grid-template-columns: 1fr; gap: 14px; }
+}
+@media (max-width: 720px) {
+  .l-tele-grid { grid-template-columns: 1fr 1fr; }
+  .l-readout:nth-child(3) { border-left: 0; }
+  .l-readout:nth-child(n + 3) { border-top: 1px solid var(--l-line-soft); }
+  .l-owl-watermark { display: none; }
+}
