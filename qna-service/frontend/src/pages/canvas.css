@@ -113,6 +113,14 @@
   border-top: 1px solid var(--line);
   overflow-x: auto;
 }
+/* 독은 좁아지면 **가로로 굴린다**(overflow-x: auto). 그런데 flex 자식이
+   기본값대로 줄어들면 스크롤이 생기기 전에 글자가 먼저 접힌다 — 360px에서
+   "수업자료"가 수/업/자/료 네 줄이 되고 "3 / 14"가 세 줄이 됐다.
+   styles.css의 .search .btn이 "검색"→검/색으로 쪼개졌던 것과 같은 실패다.
+   줄어들지 않게 못 박아야 overflow-x가 제 일을 한다. */
+.dock > * { flex: none; }
+.dock .overline { white-space: nowrap; }
+.dock-pager .caption { white-space: nowrap; }
 .dock-weeks { display: flex; gap: 6px; }
 
 .dock-week {
