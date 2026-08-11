@@ -66,12 +66,15 @@ class TestJsonSchema:
         from qna.services.answer import RESPONSE_SCHEMA
 
         converted = mercury.to_json_schema(RESPONSE_SCHEMA)
-        # evidence_week는 크로스위크 재질문에서만 쓰인다(RESPONSE_SCHEMA 주석 참조).
-        # required에는 없지만 properties에는 있어야 모델이 그 값을 낼 수 있다.
+        # evidence_week는 크로스위크 재질문에서만 쓰이지만 **required에 있어야 한다.**
+        # call_contents가 "strict": True로 보내는데, strict 모드는 properties의 모든
+        # 키가 required에 있을 것을 요구한다 — 빠지면 이 스키마를 쓰는 요청이 통째로
+        # 400이 된다(크로스위크만이 아니라 평시 경로까지). 이전 판은 required에
+        # 없는 것을 단언해 그 깨진 모양을 규격으로 굳히고 있었다.
         assert set(converted["properties"]) == {
             "answer", "evidence_page", "evidence_quote", "evidence_week"}
         assert converted["properties"]["evidence_page"]["type"] == "integer"
-        assert "evidence_week" not in converted["required"]
+        assert set(converted["required"]) == set(converted["properties"])
 
 
 class TestCall:

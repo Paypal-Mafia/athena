@@ -123,7 +123,28 @@ class ResponseSchemaTests(SimpleTestCase):
         props = answer_service.RESPONSE_SCHEMA["properties"]
 
         self.assertIn("evidence_week", props)
-        self.assertNotIn("evidence_week", answer_service.RESPONSE_SCHEMA["required"])
+
+    def test_모든_속성이_required다(self):
+        # strict 모드 제공자(mercury·openai_chat)는 json_schema를 "strict": True로
+        # 보내고, 그 모드는 properties의 모든 키가 required에 있을 것을 요구한다.
+        # 하나라도 빠지면 요청이 400이라 캐스케이드 전체가 죽는다 — 크로스위크만의
+        # 문제가 아니다. "평소에는 채울 값이 없다"는 evidence_page가 이미 쓰는
+        # 관례("없으면 0")로 푼다.
+        schema = answer_service.RESPONSE_SCHEMA
+
+        self.assertEqual(set(schema["required"]), set(schema["properties"]))
+
+    def test_evidence_week가_0이면_이번_주차로_접는다(self):
+        # required가 된 대가로 평소 경로에서도 모델이 값을 채운다. 0("이번 주차")이
+        # None으로 접히지 않으면 serializer가 0주차를 표시하고 _accept_cross가
+        # 0주차 근거를 찾으려 든다.
+        with patch.object(answer_service, "_call_model",
+                          return_value='{"answer": "그렇습니다.", "evidence_page": 2,'
+                                       ' "evidence_quote": "본문", "evidence_week": 0}'):
+            draft_ = answer_service._ask_once(FakeOffering(), "질문", 5, THIS_WEEK, [],
+                                              "gemini-flash")
+
+        self.assertIsNone(draft_["evidence_week"])
 
 
 class SplitMaterial:

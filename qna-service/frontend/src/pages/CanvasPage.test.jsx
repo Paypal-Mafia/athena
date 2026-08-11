@@ -32,20 +32,43 @@ vi.mock("./SlideBoard", () => ({
     const items = [{ str: "우선순위 큐 ADT", transform: [12, 0, 0, 12, 40, 112], width: 120 }];
     setTimeout(() => onReady({
       items,
-      viewport: { transform: [1, 0, 0, 1, 0, 0], scale: 1, width: 800, height: 600 },
+      // 900×506 = 16:9다. 4:3(675)이 아닌 값이어야 "슬라이드 실제 높이를 쓰는가"를
+      // 잴 수 있다 — 요즘 강의 PPT는 대부분 16:9다.
+      viewport: { transform: [1, 0, 0, 1, 0, 0], scale: 1, width: 900, height: 506 },
     }), 0);
-    return <div data-testid="slide" style={{ width: 800, height: 600 }} />;
+    return <div data-testid="slide" style={{ width: 900, height: 506 }} />;
   },
 }));
 
-const MATERIAL = { week: 5, filename: "5주차.pdf", page_count: 3, has_file: true,
-                   file_url: "/api/f", pages: { 1: "a", 2: "b", 3: "c" } };
+// 주차마다 쪽수가 다르다. 같으면 "3주차 12쪽으로 갔는가"를 쪽수로 구별할 수 없다.
+const MATERIALS = {
+  3: { week: 3, filename: "3주차.pdf", page_count: 14, has_file: true,
+       file_url: "/api/f3", pages: { 12: "상향식 힙생성" } },
+  5: { week: 5, filename: "5주차.pdf", page_count: 3, has_file: true,
+       file_url: "/api/f5", pages: { 1: "a", 2: "b", 3: "c" } },
+};
+const MATERIAL = MATERIALS[5];
+const materialFor = (path) => MATERIALS[Number(path.split("/").pop())] ?? null;
 
 const CREATED = {
   id: 7, week: 5, content: "이거 왜 이래?", answer: "ADT입니다.",
   evidence: { week: 5, page: 3, quote: "우선순위 큐는", spans: [] },
   source: "material", sources: [],
 };
+
+// 근거가 **다른 주차**에 있는 응답. 크로스위크 사슬의 끝이 이 화면이다.
+const CREATED_CROSS = {
+  ...CREATED, answer: "상향식이라 O(n)입니다.",
+  evidence: { week: 3, page: 12, quote: "상향식 힙생성", spans: [] },
+};
+
+/** 메모를 하나 꽂고 질문을 보낸다. 여러 테스트가 같은 다섯 걸음을 밟는다. */
+async function askOnSlide(text = "이거 왜 이래?") {
+  fireEvent.click(screen.getByTestId("slide"));
+  const box = await screen.findByRole("textbox");
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "묻기" }));
+}
 
 function renderPage() {
   return render(
@@ -59,7 +82,8 @@ describe("CanvasPage", () => {
   beforeEach(() => {
     api.mockReset();
     api.mockImplementation((method, path) => {
-      if (path.includes("/materials/")) return Promise.resolve(MATERIAL);
+      if (path.includes("/materials/")) return Promise.resolve(materialFor(path));
+      if (path.includes("/materials")) return Promise.resolve([{ week: 3 }, { week: 5 }]);
       if (path.includes("/semester/")) return Promise.resolve({ week: 5 });
       if (path.includes("/mine")) return Promise.resolve([{ id: 9, name: "자료구조" }]);
       if (path.includes("/questions")) return Promise.resolve(CREATED);
@@ -150,6 +174,94 @@ describe("CanvasPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "묻기" }));
 
     expect(await screen.findByRole("button", { name: "다시 묻기" })).toBeInTheDocument();
+  });
+
+  it("다른 주차 근거를 누르면 그 주차의 그 쪽이 열린다", async () => {
+    // 백엔드 크로스위크 사슬(검색→프롬프트→판정→저장→직렬화)의 마지막 칸이다.
+    // 주차만 바뀌고 쪽이 1로 되돌아가면 그 사슬 전체가 화면에서 무효가 된다 —
+    // setWeek가 자료 로딩 effect를 다시 돌리고 그 effect가 setPage(1)을 하므로,
+    // 열 쪽을 ref로 넘기지 않으면 여기서 덮인다.
+    api.mockImplementation((method, path) => {
+      if (path.includes("/materials/")) return Promise.resolve(materialFor(path));
+      if (path.includes("/materials")) return Promise.resolve([{ week: 3 }, { week: 5 }]);
+      if (path.includes("/semester/")) return Promise.resolve({ week: 5 });
+      if (path.includes("/mine")) return Promise.resolve([{ id: 9, name: "자료구조" }]);
+      return Promise.resolve(CREATED_CROSS);
+    });
+    renderPage();
+    await screen.findByTestId("slide");
+    expect(await screen.findByText("1 / 3")).toBeInTheDocument();
+    await askOnSlide("힙생성이 왜 O(n)이야?");
+
+    fireEvent.click(await screen.findByRole("button", { name: /3주차 12쪽/ }));
+
+    // 3주차 자료는 14쪽짜리다. "1 / 14"면 쪽이 덮인 것이고 "12 / 3"이면 주차가
+    // 안 바뀐 것이라, 이 한 줄이 둘을 동시에 잡는다.
+    expect(await screen.findByText("12 / 14")).toBeInTheDocument();
+  });
+
+  it("보고 있는 쪽에 꽂힌 메모만 그린다", async () => {
+    // 5주차 1쪽에 꽂은 메모가 다른 슬라이드 위에 떠 있으면 "메모는 꽂힌 자리에
+    // 있다"는 이 화면의 전제가 그 자리에서 무너진다.
+    renderPage();
+    await screen.findByTestId("slide");
+    await askOnSlide();
+    await screen.findByText("ADT입니다.");
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 쪽" }));
+
+    await waitFor(() =>
+      expect(screen.queryByText("ADT입니다.")).not.toBeInTheDocument());
+  });
+
+  it("찍은 자리에 핀을 꽂고 메모까지 선을 잇는다", async () => {
+    // 핀이 없으면 학생은 자기가 어디를 찍었는지 볼 수 없다 — 가리켜서 묻는다는
+    // 이 화면의 논지가 화면에 나타나지 않는다.
+    const { container } = renderPage();
+    await screen.findByTestId("slide");
+    fireEvent.click(screen.getByTestId("slide"));
+    await screen.findByRole("textbox");
+
+    expect(container.querySelector(".canvas-pin")).not.toBeNull();
+    expect(container.querySelector(".canvas-leaders line")).not.toBeNull();
+    // 카드는 슬라이드 폭(900px) 바깥에 선다. 안에 두면 카드 폭 260px이 가리킨
+    // 줄의 오른쪽을 통째로 덮는다 — 앵커는 점이 아니라 줄 전체다.
+    const card = container.querySelector(".canvas-memo");
+    expect(parseFloat(card.style.left)).toBeGreaterThanOrEqual(900);
+  });
+
+  it("메모를 슬라이드 실제 높이에 맞춰 놓는다", async () => {
+    // SlideBoard 목의 viewport.height는 506(16:9)이다. 4:3으로 하드코딩하면
+    // 675 좌표계로 배치되어 v=0.5인 카드가 253이 아니라 337px에 놓인다 —
+    // v가 1에 가까우면 카드가 슬라이드 아래로 170px쯤 벗어난다.
+    const { container } = renderPage();
+    await screen.findByTestId("slide");
+    fireEvent.click(screen.getByTestId("slide"));
+    await screen.findByRole("textbox");
+
+    await waitFor(() => {
+      const card = container.querySelector(".canvas-memo");
+      expect(parseFloat(card.style.top)).toBeCloseTo(253, 0);
+    });
+  });
+
+  it("쪽을 넘긴 직후에 클릭하면 옛 쪽 문장을 앵커로 쓰지 않는다", async () => {
+    // 새 쪽이 다 그려져 onReady가 오기 전까지 slideRef는 이전 쪽 items를 들고
+    // 있다. 그 사이의 클릭은 anchor.page만 새 쪽이고 anchor.text는 옛 쪽 문장이라,
+    // 서버가 엉뚱한 맥락을 받는다. 빈 문자열이 정답이다(글자 없는 자리와 같다).
+    renderPage();
+    await screen.findByTestId("slide");
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 쪽" }));
+    fireEvent.click(screen.getByTestId("slide"));
+    const box = await screen.findByRole("textbox");
+    fireEvent.change(box, { target: { value: "여긴 뭐야?" } });
+    fireEvent.click(screen.getByRole("button", { name: "묻기" }));
+
+    await waitFor(() => {
+      const post = api.mock.calls.find(([method]) => method === "POST");
+      expect(post[2].anchor).toMatchObject({ page: 2, text: "" });
+    });
   });
 
   it("자료가 없으면 무엇을 하면 되는지 가르쳐준다", async () => {

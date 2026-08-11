@@ -48,16 +48,22 @@ RESPONSE_SCHEMA = {
             "type": "STRING",
             "description": "자료에서 연속으로 이어진 한 구간을 그대로 복사한 60자 이내 문장",
         },
-        # required에 넣지 않는다. 평소 경로(이번 주차 자료)는 주차를 물을 이유가
-        # 없는데, 필수로 만들면 매 요청마다 모델이 무의미한 값을 채워야 하고
-        # 그 값이 틀렸을 때 잡아낼 방법이 없다. 크로스위크 층이 실렸을 때만
-        # 프롬프트가 이 필드를 적으라고 지시한다(_cross_week_layer).
+        # **required에 반드시 넣는다.** optional로 두면 이 스키마를 쓰는 strict
+        # 모드 제공자(mercury.py·openai_chat.py)가 요청 자체를 400으로 거부한다 —
+        # 둘 다 json_schema에 "strict": True를 보내고, to_json_schema가 required를
+        # 그대로 복사하며 additionalProperties: false를 붙이는데, strict 모드는
+        # properties의 모든 키가 required에 있을 것을 요구한다. 크로스위크만이
+        # 아니라 QNA_FAST_MODEL 캐스케이드 전체가 이 경로로 죽는다.
+        # 평소 경로(이번 주차 자료)에서 모델이 채울 값이 없다는 문제는 evidence_page가
+        # 이미 같은 방식으로 푼다 — 필수로 두고 "없으면 0" 관례를 description에
+        # 적는다. _ask_once가 `or None`으로 0을 None으로 접고 _accept_cross가
+        # falsy week를 거절하므로, 0이 와도 평소 경로가 그대로 돈다.
         "evidence_week": {
             "type": "INTEGER",
             "description": "근거가 있는 주차 번호. 이번 주차 자료에서 찾았으면 0",
         },
     },
-    "required": ["answer", "evidence_page", "evidence_quote"],
+    "required": ["answer", "evidence_page", "evidence_quote", "evidence_week"],
 }
 
 # 이 규칙이 없으면 모델이 자료의 떨어진 두 곳을 이어붙여 인용한다. 그러면 그

@@ -142,10 +142,6 @@
   color: var(--primary-hover);
   font-weight: 600;
 }
-/* 크로스위크가 이 주차를 뒤지는 중. 테두리를 호박색으로 바꾼다 —
-   "근거를 찾는 중"이라는 뜻이라 근거 색을 쓴다. 깜빡이지 않는다. */
-.dock-week.is-searching { border-color: var(--evidence-line); color: var(--evidence-ink); }
-
 .dock-pager { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .dock-upload { margin: 0; cursor: pointer; }
 .dock-file {
@@ -171,3 +167,45 @@
 .canvas-slide { position: absolute; left: 0; top: 0; cursor: crosshair; }
 .canvas-memo { position: absolute; }
 .canvas-empty { position: absolute; left: 0; top: 0; }
+
+/* 핀 — 학생이 찍은 자리.
+   근거 상자에 쓰던 호박색(--evidence-line)을 그대로 쓴다. 저기서 "여기가 근거"를
+   뜻하던 색이 여기서는 "여기를 가리켰다"를 뜻하고, 둘은 같은 종류의 표시다.
+   채우지 않고 테두리만 두는 것은 **가린 글자가 읽혀야 하기 때문이다** — 꽉 찬
+   점은 자기가 가리킨 글자를 덮는다.
+   지름 10px은 화면에서 눈에 걸리는 최소치이면서 한 줄(약 16px)보다 작다.
+   애니메이션·글로우 없음: 슬라이드 위에 얹히는 것이 움직이면 종이 위의 표식이
+   아니라 UI로 읽히고, 그러면 "자료를 보고 있다"는 감각이 깨진다. */
+.canvas-pin {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  /* left/top이 앵커 지점 그 자체다. 점의 중심이 거기 놓여야 한다. */
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  border: 2px solid var(--evidence-line);
+  border-radius: 50%;
+  background: #fff;
+  /* 클릭은 아래 슬라이드가 받아야 한다. 핀이 가로채면 자기 핀 위에는
+     다시 못 꽂는다. */
+  pointer-events: none;
+}
+
+/* 인출선 — 어느 카드가 어느 핀인지.
+   메모가 슬라이드 오른쪽 바깥에 서므로 선이 없으면 카드가 둘 이상일 때 짝을
+   못 짓는다. 슬라이드 폭 밖으로 나가야 하니 overflow: visible이 필수다
+   (SVG 기본값 hidden이면 카드 쪽 끝이 잘린다). */
+.canvas-leaders {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+/* 실선 1px에 투명도를 준다 — 슬라이드 위를 지나는 선이라 진하면 본문을 읽는
+   눈을 가로챈다. 이 선은 읽히려고 있는 게 아니라 짝만 알려주면 된다. */
+.canvas-leaders line {
+  stroke: var(--evidence-line);
+  stroke-width: 1;
+  opacity: 0.55;
+}

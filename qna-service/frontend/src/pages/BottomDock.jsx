@@ -3,11 +3,13 @@
  * transform **밖**에 있다. 안에 두면 줌할 때 UI가 함께 커져서, 슬라이드를 키워
  * 보려던 조작이 버튼까지 키운다.
  *
- * 크로스위크가 도는 동안 뒤진 주차를 켠다 — 에이전트가 일하는 것이 눈에 보여야
- * "다른 주차까지 찾아봤다"가 학생에게 전달된다.
+ * "크로스위크가 뒤지는 중인 주차를 켠다"는 표시는 **뺐다.** 서버 응답에 어느
+ * 주차를 뒤졌는지가 실려 오지 않아서 채울 값이 없었고, 호출부가 빈 배열을
+ * 넘겨 그 분기가 한 번도 참이 되지 않았다. 채울 수 없는 것을 남겨두면 다음
+ * 사람이 동작하는 줄 안다. 서버가 그 값을 싣게 되면 그때 되살린다.
  */
 export default function BottomDock({
-  weeks, week, onWeekChange, pageCount, page, onPageChange, searching, uploading, onUpload,
+  weeks, week, onWeekChange, pageCount, page, onPageChange, uploading, onUpload,
 }) {
   return (
     <div className="dock">
@@ -18,8 +20,7 @@ export default function BottomDock({
           <button
             key={number}
             type="button"
-            className={`dock-week${number === week ? " is-current" : ""}`
-                       + (searching.includes(number) ? " is-searching" : "")}
+            className={`dock-week${number === week ? " is-current" : ""}`}
             aria-pressed={number === week}
             onClick={() => onWeekChange(number)}
           >
