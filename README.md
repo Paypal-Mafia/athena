@@ -231,6 +231,7 @@ flowchart TD
 |---|---|---|
 | `GEMINI_API_KEY` | — | 답변 생성. 없으면 질문만 저장 |
 | `QNA_MODEL` | `gemini-3.1-flash-lite` | 기본 답변 모델 |
+| `QNA_JUDGE_MODEL` | `QNA_MODEL`의 기본값 | 충실도 심판 모델 (`evaluate --judge`에서만 쓴다) |
 | `QNA_FAST_MODEL` | (꺼짐) | 캐스케이드의 빠른 모델. **비워두면 동작이 조금도 안 바뀐다** |
 | `QNA_FAST_MODEL_USERS` | 전원 | 빠른 모델을 받을 학번 화이트리스트 (데모에서 발표자만 실험 경로에 두는 값) |
 | `QNA_WEB_SEARCH` | `1` | 자료 밖 질문 2단계 답변. `0`이면 "자료에 없습니다"로 끝 |
