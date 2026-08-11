@@ -12,7 +12,8 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from qna.models import Answer, Question
+from qna.models import Answer, ClassMaterial, Question
+from qna.services.seed_evidence import pick_evidence
 
 # 시드 작성자 — 실제 사용자와 섞이지 않게 학번 대역을 따로 쓴다.
 SEED_AUTHORS = [
@@ -73,7 +74,22 @@ class Command(BaseCommand):
                 author.save(update_fields=["password"])
             authors.append(author)
 
-        added = 0
+        # 근거를 붙일 자료를 찾는다. **근거 없는 선배 질문은 화면에 뜨지 않는다** —
+        # 서버가 인용문을 읽는 사람의 자료에서 되찾아 그 쪽에 올리는데, 인용문이
+        # 없으면 되찾을 것이 없어 evidence가 null이 되고 화면이 그 질문을 버린다.
+        # 쪽 번호로 물러나지 않기로 했기 때문이다(선배와 후배는 다른 PDF를 쓴다).
+        #
+        # 이 계보에서 **누가 올렸든** 그 주차 자료 하나를 기준으로 삼는다. 인용문은
+        # 자료마다 다시 찾아지는 것이라, 여기서 어느 사본을 골랐는지는 상관없다 —
+        # 필요한 것은 "이 강의자료에 실제로 있는 문장"이라는 사실뿐이다.
+        source = (ClassMaterial.objects
+                  .filter(week=week,
+                          class_offering__course_code=current.course_code,
+                          class_offering__dept=current.dept)
+                  .first())
+        pages = source.page_map() if source else {}
+
+        added = grounded = 0
         for index, (content, answer_text) in enumerate(QUESTIONS):
             # 여러 번 돌려도 쌓이지 않게 내용으로 찾는다.
             question, created = Question.objects.get_or_create(
@@ -82,9 +98,34 @@ class Command(BaseCommand):
             )
             if created:
                 added += 1
-            Answer.objects.get_or_create(
-                question=question, defaults={"content": answer_text})
+
+            evidence = pick_evidence(pages, index) if pages else None
+            defaults = {"content": answer_text}
+            if evidence:
+                page, quote = evidence
+                defaults.update(evidence_week=week, evidence_page=page,
+                                evidence_quote=quote, source=Answer.Source.MATERIAL)
+            answer, made = Answer.objects.get_or_create(
+                question=question, defaults=defaults)
+            # 이미 있던 답변이 근거 없이 만들어졌으면 여기서 채운다 — 옛 시드로
+            # 만든 데이터가 영영 안 보이는 상태로 남지 않게 한다.
+            if not made and evidence and not answer.evidence_page:
+                page, quote = evidence
+                answer.evidence_week = week
+                answer.evidence_page = page
+                answer.evidence_quote = quote
+                answer.source = Answer.Source.MATERIAL
+                answer.save(update_fields=["evidence_week", "evidence_page",
+                                           "evidence_quote", "source"])
+            if evidence:
+                grounded += 1
 
         self.stdout.write(self.style.SUCCESS(
             f"{past.year}-{past.semester} {past.name} {week}주차: "
-            f"질문 {added}건 추가 (전체 {len(QUESTIONS)}건)"))
+            f"질문 {added}건 추가 (전체 {len(QUESTIONS)}건), 근거 {grounded}건"))
+
+        if not grounded:
+            self.stdout.write(self.style.WARNING(
+                f"근거를 붙이지 못했습니다 — {week}주차 강의자료가 이 계보에 없습니다. "
+                "선배 질문은 근거가 있어야 화면에 뜨므로, 지금 상태로는 복습·수업 "
+                "화면 어디에도 나타나지 않습니다. 자료를 먼저 올린 뒤 다시 실행하세요."))
