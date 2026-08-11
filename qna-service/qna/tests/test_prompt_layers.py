@@ -50,6 +50,29 @@ class TestLayerContents:
         assert "선택 정렬이 왜 O(n^2)인가요?" in layers["history"]
         assert "지금 묻는 질문" in layers["question"]
 
+    def test_전역_계층에_답변_규칙과_인용_규칙이_둘_다_있다(self, layers):
+        """인용 규칙만 있으면 모델이 답변까지 인용문처럼 짧게 쓴다.
+
+        지시문 전체에서 '짧게·그대로·한 문장'이 다섯 번 나오고 '설명하라'는 한 번도
+        안 나오던 것이 답변이 한 줄로 나온 원인이다.
+        """
+        assert "answer 규칙" in layers["global"]
+        assert "evidence_quote 규칙" in layers["global"]
+
+    def test_답변_규칙이_인용_규칙보다_먼저_온다(self, layers):
+        """순서가 뒤집히면 모델이 마지막으로 읽는 말이 '60자 이내로 그대로
+        복사하라'가 되어 두 규칙이 싸운다.
+        """
+        global_layer = layers["global"]
+
+        assert global_layer.index("answer 규칙") < global_layer.index("evidence_quote 규칙")
+
+    def test_인용_규칙이_자기가_answer용이_아님을_밝힌다(self, layers):
+        """이 문장이 없으면 '60자 이내'가 answer에도 걸리는 것으로 읽힌다."""
+        head = layers["global"].split("evidence_quote 규칙")[1][:120]
+
+        assert "answer" in head
+
 
 @pytest.mark.django_db
 class TestCacheDiscipline:
