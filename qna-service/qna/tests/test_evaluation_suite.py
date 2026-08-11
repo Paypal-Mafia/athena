@@ -112,3 +112,37 @@ class TestRunSuite:
         # 터진 문항은 어느 지표의 분모에도 들어가지 않는다.
         assert scores[1]["grounded"] is None
         assert scores[1]["page_correct"] is None
+
+    def test_심판을_주면_문항마다_충실도를_잰다(self):
+        def ask(week, question, history):
+            return {"answer": "세 단계로 돕니다.", "evidence_page": 4,
+                    "evidence_quote": "높이는 O(log n)이다", "latency_ms": 10}
+
+        def judge(prompt):
+            return json.dumps({"present": [True, False]})
+
+        scores = run_suite([general(expect_elements=["가", "나"])], MATERIALS, ask,
+                           judge=judge)
+
+        assert scores[0]["completeness"] == pytest.approx(0.5)
+
+    def test_심판을_안_주면_부르지_않는다(self):
+        """기본이 꺼짐이어야 한다 - 심판은 문항당 호출을 하나 더해 무료 티어
+        할당량에 두 배로 빨리 걸린다.
+        """
+        def ask(week, question, history):
+            return {"answer": "답", "evidence_page": 4,
+                    "evidence_quote": "높이는 O(log n)이다", "latency_ms": 10}
+
+        scores = run_suite([general(expect_elements=["가", "나"])], MATERIALS, ask)
+
+        assert scores[0]["completeness"] is None
+
+    def test_터진_문항에는_충실도가_없다(self):
+        def ask(week, question, history):
+            raise RuntimeError("타임아웃")
+
+        scores = run_suite([general(expect_elements=["가"])], MATERIALS, ask,
+                           judge=lambda p: json.dumps({"present": [True]}))
+
+        assert scores[0]["completeness"] is None

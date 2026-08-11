@@ -120,6 +120,18 @@ def _rate(hits):
     return sum(1 for hit in counted if hit) / len(counted)
 
 
+def _mean(values):
+    """None을 뺀 평균. 값이 없으면 None — _rate와 같은 규율이다.
+
+    비율이 아니라 평균인 것이 요점이다. 충실도는 참/거짓이 아니라 0~1 사이의
+    값이고, 문항별 비율의 평균이어야 요소가 많은 문항이 지표를 지배하지 않는다.
+    """
+    counted = [value for value in values if value is not None]
+    if not counted:
+        return None
+    return sum(counted) / len(counted)
+
+
 def _flat(text):
     """공백을 지운 비교용 문자열. 추출된 PPT 텍스트는 띄어쓰기가 제멋대로다."""
     return re.sub(r"\s+", "", text or "")
@@ -182,15 +194,18 @@ def _blank(case, error):
     """
     return {"id": case.get("id"), "kind": case.get("kind", "general"),
             "grounded": None, "page_correct": None, "refused_correctly": None,
-            "answer_correct": None, "latency_ms": None, "prompt_tokens": None,
-            "cached_tokens": None, "error": str(error)}
+            "answer_correct": None, "completeness": None, "latency_ms": None,
+            "prompt_tokens": None, "cached_tokens": None, "error": str(error)}
 
 
-def score_case(case, outcome, pages):
+def score_case(case, outcome, pages, completeness=None):
     """문항 하나의 채점. 해당 없는 지표는 None으로 둔다.
 
     outcome은 모델이 낸 **그대로**여야 한다. 서비스가 없는 페이지를 걸러낸 뒤의
     값을 넣으면 '페이지를 지어냈다'는 신호가 '근거 없음'으로 위장된다.
+
+    completeness는 **밖에서 재서 넣는다.** 이 함수는 순수해야 하고(문자열 매칭만
+    한다) 심판은 LLM 호출이다. run_suite가 judge를 받아 여기 넘긴다.
     """
     kind = case.get("kind", "general")
     page = outcome.get("evidence_page") or 0
@@ -218,6 +233,7 @@ def score_case(case, outcome, pages):
         "page_correct": page_correct,
         "refused_correctly": refused_correctly,
         "answer_correct": score_answer(case.get("expect_answer"), outcome.get("answer")),
+        "completeness": completeness,
         "latency_ms": outcome.get("latency_ms"),
         "prompt_tokens": outcome.get("prompt_tokens"),
         "cached_tokens": outcome.get("cached_tokens"),
@@ -240,6 +256,9 @@ def _summarize(scores):
         "page_accuracy": _rate([s["page_correct"] for s in scores]),
         "refusal_accuracy": _rate([s["refused_correctly"] for s in scores]),
         "answer_accuracy": _rate([s.get("answer_correct") for s in scores]),
+        # 담겨야 할 요소를 몇 할 담았는가. 문항별 비율의 평균이다 — 합으로 세면
+        # 요소가 많은 문항이 지표를 지배한다.
+        "completeness_rate": _mean([s.get("completeness") for s in scores]),
         "latency_p50": _percentile(latencies, 0.50),
         "latency_p95": _percentile(latencies, 0.95),
         "prompt_tokens_avg": (sum(prompt_tokens) / len(prompt_tokens)
@@ -283,12 +302,15 @@ def load_suite(path):
     return data
 
 
-def run_suite(cases, materials, ask):
+def run_suite(cases, materials, ask, judge=None):
     """문항을 차례로 물어 채점 결과 목록을 돌려준다.
 
     ask(week, question, history) -> outcome. 모델 호출을 밖에서 주입받는 이유는
     이 루프가 모델·프롬프트 구성과 무관해야 하기 때문이다 — 계획 D에서 다른
     생성 방식으로 갈아끼울 때 여기를 건드리지 않는다.
+
+    judge(prompt) -> JSON 문자열. 주면 문항마다 충실도를 잰다. **기본은 안 부른다** —
+    문항당 호출이 하나 늘어 무료 티어 할당량에 두 배로 빨리 걸린다.
     """
     scores = []
     for case in cases:
@@ -300,7 +322,12 @@ def run_suite(cases, materials, ask):
                 history.append((prior, prior_outcome.get("answer", "")))
 
             outcome = ask(case["week"], case["question"], list(history))
-            scores.append(score_case(case, outcome, materials[case["week"]]))
+            completeness = (
+                judge_completeness(case.get("expect_elements"),
+                                   outcome.get("answer", ""), judge)
+                if judge else None)
+            scores.append(score_case(case, outcome, materials[case["week"]],
+                                     completeness))
         except Exception as exc:  # noqa: BLE001 — 한 문항의 실패로 전체를 버리지 않는다
             logger.warning("[%s] 평가 실패: %s", case.get("id"), exc)
             scores.append(_blank(case, exc))

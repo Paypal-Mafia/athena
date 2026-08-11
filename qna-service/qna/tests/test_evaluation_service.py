@@ -109,6 +109,30 @@ class TestAggregate:
         assert by_kind["general"]["page_accuracy"] == pytest.approx(1.0)
         assert by_kind["visual"]["page_accuracy"] == pytest.approx(0.0)
 
+    def test_충실도는_문항별_비율의_평균이다(self):
+        """요소 합으로 세면 요소가 많은 문항이 지표를 지배한다. 요소 5개를 다 담은
+        문항과 1개를 놓친 문항은 50%여야 하고 83%가 아니다.
+        """
+        scores = [score_case(case(id="a"), outcome(), PAGES, completeness=1.0),
+                  score_case(case(id="b"), outcome(), PAGES, completeness=0.0)]
+
+        assert aggregate(scores)["completeness_rate"] == pytest.approx(0.5)
+
+    def test_심판을_안_돌리면_충실도는_None이다(self):
+        """0.0으로 내면 '답이 다 부실하다'로 읽힌다. 잰 적이 없는 것과 다르다."""
+        scores = [score_case(case(id="a"), outcome(), PAGES)]
+
+        assert aggregate(scores)["completeness_rate"] is None
+
+    def test_유형별_충실도를_따로_본다(self):
+        """설명형이 몰린 visual에서 향상이 보여야 한다. 전체 평균에 섞이면 묻힌다."""
+        scores = [score_case(case(id="a", kind="general"), outcome(), PAGES, completeness=1.0),
+                  score_case(case(id="b", kind="visual"), outcome(), PAGES, completeness=0.25)]
+        by_kind = aggregate(scores)["by_kind"]
+
+        assert by_kind["general"]["completeness_rate"] == pytest.approx(1.0)
+        assert by_kind["visual"]["completeness_rate"] == pytest.approx(0.25)
+
     def test_지연은_p50과_p95를_낸다(self):
         scores = [score_case(case(id=str(ms), kind="general"), outcome(latency_ms=ms), PAGES)
                   for ms in [100, 200, 300, 400, 5000]]
