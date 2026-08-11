@@ -1,0 +1,29 @@
+/* 캔버스 전용 규칙. 색·간격은 styles.css의 토큰을 그대로 쓴다 —
+   캔버스라고 다른 디자인 시스템을 세우면 두 개를 유지하게 된다. */
+
+.canvas-stage {
+  position: relative;
+  /* 하단 독(64px)과 상단 네비(48px)를 뺀 나머지를 무대가 다 쓴다. */
+  height: calc(100vh - 112px);
+  overflow: hidden;
+  background: var(--bg);
+  /* 끌기 중 텍스트가 선택되면 파란 덩어리가 화면을 덮는다. */
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.canvas-stage:active { cursor: grabbing; }
+
+/* transform-origin이 기본값(50% 50%)이면 zoomAt이 가정한 좌표계와 어긋나
+   커서 고정이 깨진다. 좌상단이 원점이어야 한다. */
+.canvas-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-world { will-change: auto; }
+}
