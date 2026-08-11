@@ -222,18 +222,64 @@ class TestSchemaPassthrough:
 
         assert seen["schema"] == {"type": "OBJECT"}
 
-    def test_스키마를_안_주면_기본_스키마가_쓰인다(self, monkeypatch):
-        """켜지 않으면 동작이 조금도 안 바뀐다 — 답변 경로가 이 인자를 안 쓴다."""
+    def test_Gemini_분기에_스키마를_주면_그대로_넘어간다(self, monkeypatch):
+        """QNA_JUDGE_MODEL 기본값이 Gemini라, 제품의 심판이 실제로 타는 경로가 이거다.
+
+        mercury 경로만 확인하고 Gemini 분기를 안 보면, 심판이 정작 부르는 코드는
+        커버리지 없이 넘어간다.
+        """
+        from google import genai
+
         from qna.services import answer
 
         seen = {}
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 
-        def fake(contents, model, timeout_ms=60_000, post=None, schema=None):
-            seen["schema"] = schema
-            return "{}", {}
+        class _FakeModels:
+            def generate_content(self, *, model, contents, config):
+                seen["response_schema"] = config.response_schema
+                return _FakeResponse()
 
-        monkeypatch.setattr("qna.services.mercury.call_contents", fake)
-        answer.call_model_raw("질문", model="mercury-2")
+        class _FakeClient:
+            def __init__(self, **kwargs):
+                self.models = _FakeModels()
 
-        # 어댑터가 None을 받아 스스로 RESPONSE_SCHEMA로 되돌린다 — 원본은 하나다.
-        assert seen["schema"] is None
+        class _FakeResponse:
+            text = "{}"
+            usage_metadata = None
+
+        monkeypatch.setattr(genai, "Client", _FakeClient)
+
+        schema = {"type": "OBJECT", "properties": {"present": {"type": "ARRAY"}}}
+        answer.call_model_raw("질문", model="gemini-3.1-flash-lite", schema=schema)
+
+        assert seen["response_schema"] == schema
+
+    def test_Gemini_분기에_스키마를_안_주면_기본_스키마가_쓰인다(self, monkeypatch):
+        """켜지 않으면 동작이 조금도 안 바뀐다 — 답변 경로가 이 인자를 안 쓴다."""
+        from google import genai
+
+        from qna.services import answer
+
+        seen = {}
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+        class _FakeModels:
+            def generate_content(self, *, model, contents, config):
+                seen["response_schema"] = config.response_schema
+                return _FakeResponse()
+
+        class _FakeClient:
+            def __init__(self, **kwargs):
+                self.models = _FakeModels()
+
+        class _FakeResponse:
+            text = "{}"
+            usage_metadata = None
+
+        monkeypatch.setattr(genai, "Client", _FakeClient)
+
+        answer.call_model_raw("질문", model="gemini-3.1-flash-lite")
+
+        # schema=None이면 어댑터가 스스로 RESPONSE_SCHEMA로 되돌린다 — 원본은 하나다.
+        assert seen["response_schema"] == answer.RESPONSE_SCHEMA

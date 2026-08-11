@@ -422,7 +422,7 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None,
         contents=parts,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=schema or RESPONSE_SCHEMA,
+            response_schema=RESPONSE_SCHEMA if schema is None else schema,
         ),
     )
     return response.text or "", extract_usage(response)
