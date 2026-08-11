@@ -265,8 +265,17 @@ html:has(.landing) {
   perspective: 1100px;
   position: relative;
 }
+/* WebGL 층 — 회전하는 아이기스와 금색 먼지. 여신상·계기판 뒤에 깔린다 */
+.l-webgl {
+  position: absolute;
+  inset: -80px -60px -40px -60px;
+  z-index: 0;
+  pointer-events: none;
+}
+.l-webgl canvas { display: block; width: 100%; height: 100%; }
 .l-hero-3d {
   position: relative;
+  z-index: 1;
   transform-style: preserve-3d;
   padding: 36px 0 0 0;
 }
