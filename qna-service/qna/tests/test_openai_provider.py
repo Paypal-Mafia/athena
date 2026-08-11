@@ -78,7 +78,7 @@ class TestRouting:
 
         seen = {}
 
-        def fake(contents, model, timeout_ms=None, cache_key=None):
+        def fake(contents, model, timeout_ms=None, cache_key=None, schema=None):
             seen["cache_key"] = cache_key
             return "{}", {"prompt_tokens": 1, "cached_tokens": 0, "output_tokens": 1}
 
