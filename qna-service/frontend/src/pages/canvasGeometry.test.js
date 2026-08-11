@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  ZOOM_MAX, ZOOM_MIN, clampZoom, pageToWorld, panBy,
+  FALLBACK_SLIDE_WIDTH, MEMO_LANE, SLIDE_MIN, ZOOM_MAX, ZOOM_MIN,
+  canvasFit, clampZoom, pageToWorld, panBy,
   screenToWorld, worldToPage, worldToScreen, zoomAt,
 } from "./canvasGeometry";
 
@@ -84,5 +85,102 @@ describe("panBy", () => {
   it("배율과 무관하게 화면 픽셀만큼 움직인다", () => {
     // 팬은 손가락이 끄는 거리다. 줌에 따라 속도가 달라지면 손에 안 맞는다
     expect(panBy(VIEW, { dx: 10, dy: -5 })).toEqual({ x: 130, y: -45, zoom: 1.5 });
+  });
+});
+
+/** 무대에 슬라이드를 채우는 계산. 폭·메모 자리·초기 뷰가 한 덩어리인 이유는
+ *  **레인을 낼 수 있느냐가 셋을 동시에 정하기 때문이다** — 폭만 따로 구하면
+ *  좁은 화면에서 카드가 화면 밖에 남는다. */
+describe("canvasFit", () => {
+  // 1440×900 노트북에서 무대에 남는 높이. nav 48 + head 41 + dock 64를 뺀 값이다.
+  const STAGE = { stageWidth: 1440, stageHeight: 747 };
+  const WIDE = 9 / 16;   // 요즘 강의 PPT 대다수
+  const PAPER = 3 / 4;   // 옛 4:3 슬라이드·A4 가로
+
+  it("16:9 자료는 레인을 남기고 폭을 다 쓴다", () => {
+    // 1440 − 레인 300 − 여백 48 = 1092. 높이는 1092×0.5625 = 614로 무대(747)에 남는다
+    const fit = canvasFit({ ...STAGE, aspect: WIDE });
+
+    expect(fit.slideWidth).toBe(1092);
+    expect(fit.slideHeight).toBeCloseTo(614.25, 1);
+  });
+
+  it("4:3 자료는 높이에 걸려 더 좁아진다", () => {
+    // 폭을 1092까지 주면 높이가 819가 되어 무대(747 − 48)를 넘는다.
+    // 두 축 중 빡빡한 쪽을 따라야 한 장이 통째로 보인다
+    const fit = canvasFit({ ...STAGE, aspect: PAPER });
+
+    expect(fit.slideHeight).toBeLessThanOrEqual(747 - 48);
+    expect(fit.slideWidth).toBeLessThan(1092);
+  });
+
+  it("레인이 남으면 메모는 슬라이드 바깥에 선다", () => {
+    // 이 화면의 불변식이다. 안으로 들어오면 카드 260px이 가리킨 줄을 덮는다
+    const fit = canvasFit({ ...STAGE, aspect: WIDE });
+
+    expect(fit.memoOverlay).toBe(false);
+    expect(fit.memoOffsetU).toBeGreaterThan(1);
+    // 카드 왼쪽 끝이 슬라이드 오른쪽 끝보다 정확히 gap(24)만큼 밖이다
+    near(fit.memoOffsetU * fit.slideWidth - fit.slideWidth, 24);
+  });
+
+  it("레인을 낼 수 없으면 레인을 포기하고 메모를 얹는다", () => {
+    // 빔 프로젝터 1024: 1024 − 300 − 48 = 676으로 슬라이드가 SLIDE_MIN 아래로
+    // 쪼그라든다. 그때는 자료를 보는 쪽이 이기고 카드가 위로 올라간다
+    const fit = canvasFit({ stageWidth: 1024, stageHeight: 706, aspect: WIDE });
+
+    expect(fit.memoOverlay).toBe(true);
+    expect(fit.memoOffsetU).toBeLessThan(1);
+    expect(fit.slideWidth).toBe(1024 - 48);
+  });
+
+  it("레인 유지의 경계는 SLIDE_MIN이다", () => {
+    // 경계를 상수로 못 박아 두지 않으면 다음 사람이 레인을 없애는 폭을 다시 고른다
+    const edge = SLIDE_MIN + MEMO_LANE + 48;
+    expect(canvasFit({ stageWidth: edge, stageHeight: 900, aspect: WIDE }).memoOverlay)
+      .toBe(false);
+    expect(canvasFit({ stageWidth: edge - 1, stageHeight: 900, aspect: WIDE }).memoOverlay)
+      .toBe(true);
+  });
+
+  it("무대를 아직 못 재면 예전 고정폭으로 접는다", () => {
+    // 레이아웃 전에는 clientWidth가 0이다. 0을 그대로 쓰면 슬라이드가 사라지고
+    // memoOffsetU가 0/0 = NaN이 되어 카드 좌표가 영영 못 살아난다
+    const fit = canvasFit({ stageWidth: 0, stageHeight: 0, aspect: WIDE });
+
+    expect(fit.slideWidth).toBe(FALLBACK_SLIDE_WIDTH);
+    expect(Number.isFinite(fit.memoOffsetU)).toBe(true);
+  });
+
+  it("비율을 아직 모르면 폭만으로 정한다", () => {
+    // 첫 렌더에는 aspect가 없다(SlideBoard의 onReady가 렌더 뒤에 준다).
+    // 높이 축을 포기하더라도 폭은 맞춰 두어야 그 한 프레임이 900으로 안 쪼그라든다
+    const fit = canvasFit({ ...STAGE, aspect: 0 });
+
+    expect(fit.slideWidth).toBe(1092);
+  });
+
+  it("fit은 배율 1이다 — 무대에 맞춘 것이 곧 기준 크기다", () => {
+    // 0.8로 열면 "화면에 맞춘 상태"와 "100%"가 달라져, 확대했는데 원본보다
+    // 작은 구간이 생긴다
+    expect(canvasFit({ ...STAGE, aspect: WIDE }).view.zoom).toBe(1);
+  });
+
+  it("슬라이드와 레인을 한 덩어리로 보고 무대 가운데 놓는다", () => {
+    // 슬라이드만 가운데 두면 레인이 오른쪽으로 넘쳐 카드가 잘린다
+    const fit = canvasFit({ ...STAGE, aspect: WIDE });
+    const content = fit.slideWidth + 24 + 260;
+
+    near(fit.view.x, (1440 - content) / 2);
+    near(fit.view.y, (747 - fit.slideHeight) / 2);
+  });
+
+  it("슬라이드가 무대보다 크면 여백으로 밀지 않는다", () => {
+    // 좁고 낮은 창에서 가운데 정렬이 음수 좌표를 만들면 슬라이드 위쪽이
+    // 무대 밖으로 잘려 첫 줄을 못 읽는다
+    const fit = canvasFit({ stageWidth: 500, stageHeight: 200, aspect: PAPER });
+
+    expect(fit.view.x).toBeGreaterThanOrEqual(0);
+    expect(fit.view.y).toBeGreaterThanOrEqual(0);
   });
 });

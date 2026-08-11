@@ -11,7 +11,7 @@
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CanvasPage from "./CanvasPage";
 import { api } from "../api";
@@ -70,6 +70,21 @@ async function askOnSlide(text = "이거 왜 이래?") {
   fireEvent.click(screen.getByRole("button", { name: "묻기" }));
 }
 
+/** 무대 크기를 잰 척한다.
+ *
+ * jsdom에는 레이아웃이 없어 clientWidth가 언제나 0이다 — 그것이 곧 "아직 못 쟀다"
+ * 분기라서, 이걸 채우지 않으면 무대에 맞추는 계산이 한 번도 안 돌아간다.
+ * 클래스로 갈라 무대만 크기를 갖게 한다: 전부에 값을 주면 슬라이드·카드까지
+ * 1440으로 보고되어 무엇이 무엇을 잰 건지 알 수 없다.
+ */
+function stubStageSize(width, height) {
+  const pick = (value) => function get() {
+    return this.classList?.contains("canvas-stage") ? value : 0;
+  };
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(pick(width));
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(pick(height));
+}
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/class/9/canvas"]}>
@@ -90,6 +105,10 @@ describe("CanvasPage", () => {
       return Promise.resolve(null);
     });
   });
+
+  // stubStageSize가 프로토타입에 심은 getter를 되돌린다. 남겨두면 다음 테스트가
+  // "무대를 못 쟀다" 분기를 못 타고 조용히 다른 경로를 재게 된다.
+  afterEach(() => vi.restoreAllMocks());
 
   it("슬라이드를 클릭하면 메모가 생긴다", async () => {
     renderPage();
@@ -262,6 +281,69 @@ describe("CanvasPage", () => {
       const post = api.mock.calls.find(([method]) => method === "POST");
       expect(post[2].anchor).toMatchObject({ page: 2, text: "" });
     });
+  });
+
+  it("슬라이드를 무대 폭에 맞춰 키운다", async () => {
+    // 이 화면의 요구다: 열면 PDF가 화면에 꽉 찬다. 예전에는 900으로 못 박고
+    // zoom 0.8로 열어 실제로는 720px로 떴다 — 무대의 절반이 빈 회색이었다.
+    // 1440 − 레인 300 − 여백 48 = 1092.
+    stubStageSize(1440, 747);
+    const { container } = renderPage();
+    await screen.findByTestId("slide");
+
+    await waitFor(() =>
+      expect(container.querySelector(".canvas-slide").style.width).toBe("1092px"));
+  });
+
+  it("넓힌 슬라이드 밖에 카드를 세운다", async () => {
+    // 폭을 키우면서 카드 자리를 함께 옮기지 않으면, 900 기준으로 계산된 카드가
+    // 1092px 슬라이드 **안쪽**에 떨어져 가리킨 줄을 덮는다
+    stubStageSize(1440, 747);
+    const { container } = renderPage();
+    await screen.findByTestId("slide");
+    fireEvent.click(screen.getByTestId("slide"));
+    await screen.findByRole("textbox");
+
+    await waitFor(() => {
+      const card = container.querySelector(".canvas-memo");
+      expect(parseFloat(card.style.left)).toBeGreaterThanOrEqual(1092);
+    });
+  });
+
+  it("레인을 낼 수 없는 화면에서는 카드를 슬라이드 위에 얹는다", async () => {
+    // 1024 빔 프로젝터: 레인을 지키면 슬라이드가 676px로 쪼그라들어 자료가 안
+    // 읽힌다. 그때는 자료가 이기고 카드가 위로 올라간다
+    stubStageSize(1024, 706);
+    const { container } = renderPage();
+    await screen.findByTestId("slide");
+    fireEvent.click(screen.getByTestId("slide"));
+    await screen.findByRole("textbox");
+
+    await waitFor(() => {
+      const slide = parseFloat(container.querySelector(".canvas-slide").style.width);
+      const card = parseFloat(container.querySelector(".canvas-memo").style.left);
+      expect(slide).toBe(976);
+      expect(card).toBeLessThan(slide);
+    });
+  });
+
+  it("화면 맞추기를 누르면 팬·줌을 되돌린다", async () => {
+    // fit이 기본이 되면서 처음 생긴 문제다 — 한 번 굴리면 슬라이드가 무대보다
+    // 커져 길을 잃는다. 돌아올 자리가 없으면 데모 중에 복구가 안 된다
+    stubStageSize(1440, 747);
+    const { container } = renderPage();
+    await screen.findByTestId("slide");
+    const world = container.querySelector(".canvas-world");
+    const fitted = await waitFor(() => {
+      expect(world.style.transform).toContain("scale(1)");
+      return world.style.transform;
+    });
+
+    fireEvent.wheel(container.querySelector(".canvas-stage"), { deltaY: -300 });
+    expect(world.style.transform).not.toBe(fitted);
+    fireEvent.click(screen.getByRole("button", { name: /화면 맞추기/ }));
+
+    expect(world.style.transform).toBe(fitted);
   });
 
   it("자료가 없으면 무엇을 하면 되는지 가르쳐준다", async () => {

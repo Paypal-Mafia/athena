@@ -3,8 +3,13 @@
 
 .canvas-stage {
   position: relative;
-  /* 하단 독(64px)과 상단 네비(48px)를 뺀 나머지를 무대가 다 쓴다. */
-  height: calc(100vh - 112px);
+  /* 남은 높이를 전부 받는다. 예전에는 `calc(100vh - 112px)`로 스스로 잘랐는데
+     112 = nav 48 + dock 64에 .canvas-head(41px)가 빠져 페이지가 늘 41px
+     스크롤됐다. 이제 높이는 .canvas-shell 한 곳에서만 나뉜다 — 여기서 더할
+     숫자가 없으면 틀릴 숫자도 없다. min-height: 0이 없으면 flex 자식이
+     내용 높이 아래로 못 줄어들어 같은 넘침이 되살아난다. */
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   background: var(--bg);
   /* 끌기 중 텍스트가 선택되면 파란 덩어리가 화면을 덮는다. */
@@ -142,6 +147,9 @@
   color: var(--primary-hover);
   font-weight: 600;
 }
+/* 오른쪽 묶음의 첫 항목이 남은 공간을 전부 먹는다. 뒤따르는 .dock-pager의
+   margin-left: auto는 그래서 무해하게 남는다(먹을 공간이 없다). */
+.dock-fit { margin-left: auto; }
 .dock-pager { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .dock-upload { margin: 0; cursor: pointer; }
 .dock-file {
@@ -151,7 +159,25 @@
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-.canvas-page { display: flex; flex-direction: column; }
+/* 화면 높이를 나누는 유일한 자리. Nav(48px)까지 이 열 안에 들어오므로 무대는
+   빼기 없이 남은 것을 받는다. dvh는 모바일 브라우저 크롬이 접힐 때 100vh가
+   화면보다 커지는 문제를 피한다 — 지원 안 하는 곳에서는 위 줄이 그대로 쓰인다. */
+.canvas-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+/* Nav는 sticky라 flex 열에서 줄어들려 한다. */
+.canvas-shell > .top { flex: none; }
+
+.canvas-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 .canvas-head {
   display: flex;
   align-items: center;
@@ -166,6 +192,10 @@
 /* 슬라이드와 메모는 world 안에서 절대배치된다. */
 .canvas-slide { position: absolute; left: 0; top: 0; cursor: crosshair; }
 .canvas-memo { position: absolute; }
+/* 레인을 낼 수 없는 화면(1024 빔 프로젝터 등)에서는 카드가 슬라이드 위에
+   얹힌다. 그때만 위로 올린다 — 평소에는 슬라이드 밖이라 겹칠 일이 없고,
+   늘 올려두면 슬라이드 옆에 선 카드가 무대 배경보다 떠 보인다. */
+.canvas-memo.is-overlay { z-index: 2; }
 .canvas-empty { position: absolute; left: 0; top: 0; }
 
 /* 핀 — 학생이 찍은 자리.

@@ -6,7 +6,7 @@
  *
  * 좌표 계산은 전부 canvasGeometry.js에 있다 — effect 안에 박힌 기하는 잴 수 없다.
  */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { panBy, zoomAt } from "./canvasGeometry";
 import "./canvas.css";
@@ -16,12 +16,34 @@ import "./canvas.css";
 const WHEEL_BASE = 1.0015;
 
 export default function CanvasStage({
-  view, onViewChange, onBackgroundPointerDown, children,
+  view, onViewChange, onBackgroundPointerDown, onMeasure, children,
 }) {
   const stageRef = useRef(null);
   // 끌기 상태를 state가 아니라 ref에 둔다. 포인터가 움직일 때마다 다시 그리면
   // 슬라이드 캔버스까지 함께 그려져 끌기가 끊긴다.
   const dragRef = useRef(null);
+
+  /** 무대 크기를 부모에게 알린다 — 슬라이드를 여기에 맞춰 채우기 때문이다.
+   *
+   * 무대 element를 가진 것이 이 컴포넌트라 여기서 잰다. ref를 부모로 올리면
+   * 부모가 자식의 DOM을 알아야 하고, 팬·줌이 사는 곳과 크기를 재는 곳이 갈린다.
+   *
+   * 마운트 때 한 번은 반드시 직접 잰다. ResizeObserver에만 맡기면 그것이 없는
+   * 환경(jsdom)에서 크기를 영영 모르고, 있는 환경에서도 첫 통지까지 한 프레임을
+   * 예전 폭으로 그린다.
+   */
+  useEffect(() => {
+    const box = stageRef.current;
+    if (!box || !onMeasure) return undefined;
+    const report = () => onMeasure({ width: box.clientWidth, height: box.clientHeight });
+    report();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(report);
+    observer.observe(box);
+    return () => observer.disconnect();
+    // onMeasure는 매 렌더 새 함수라 참조로 비교하면 관찰자를 매번 다시 만든다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handlePointerDown(event) {
     // 자식(슬라이드·메모) 위에서 시작한 것은 팬이 아니다. 메모를 쓰려고 누른 것이

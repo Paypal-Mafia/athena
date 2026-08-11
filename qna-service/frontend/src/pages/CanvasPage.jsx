@@ -3,45 +3,30 @@
  * 기존 /class/:id를 대체하지 않고 옆에 선다(스펙 결정 4). 캔버스가 서면 그때
  * 갈아끼운다 — 학술제 데모 직전이라 되돌릴 길을 남긴다.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
 import { anchorTextFor } from "./anchorText";
 import BottomDock from "./BottomDock";
+import { canvasFit } from "./canvasGeometry";
 import CanvasStage from "./CanvasStage";
 import MemoCard from "./MemoCard";
 import SlideBoard from "./SlideBoard";
 import { weekFromFilename } from "./materialWeek";
 import "./canvas.css";
 
-// 슬라이드가 world에서 차지하는 폭. 줌은 이 위에서 논다.
-const SLIDE_WIDTH = 900;
-// 슬라이드 오른쪽에 둘 여백. 카드 폭 260px는 canvas.css의 .memo가 정한다 —
-// 여기서 다시 정하면 두 곳이 어긋난다.
-const MEMO_GAP = 24;
-/** 메모는 슬라이드 **바깥** 오른쪽에 뜬다.
+/** 슬라이드 폭·메모 자리·초기 뷰는 무대 크기가 정한다 — canvasGeometry.canvasFit.
  *
- * 앵커에서 조금만 떨어뜨리는 방식(이전 값 0.06 = 54px)은 틀렸다. 카드 폭이
- * 260px라 핀에서 54px 오른쪽에 놓으면 핀+54 ~ 핀+314px가 카드에 덮이는데,
- * anchorText가 잡는 것은 점 하나가 아니라 **가리킨 줄 전체**다 — 그 줄의
- * 오른쪽 나머지를 카드가 통째로 가린다. 주석은 "가리킨 것을 메모가 가린다"고
- * 적어놓고 코드가 그 일을 하고 있었다.
- *
- * 슬라이드 폭 900 + 여백 24 = 924px가 카드의 왼쪽 끝이므로 924/900 ≈ 1.027.
- * 스펙 §좌표계가 카드 위치는 [0,1] 밖으로 나가도 된다고 못 박은 자리다
- * (슬라이드 옆에 뜨는 것이 기본). 어느 카드가 어느 핀인지는 인출선이 말한다.
+ * 예전에는 폭이 900 고정이고 뷰가 zoom 0.8로 열려, 1440px 화면에서 PDF가 720px로
+ * 떴다(무대의 절반이 빈 회색). 고정값을 하나 지우는 대신 계산을 순수 함수로 빼는
+ * 쪽을 택한 이유는, 폭을 바꾸면 **메모 자리가 함께 움직여야 하기 때문이다** —
+ * 두 계산이 서로를 모르는 순간 카드가 슬라이드 안쪽에 떨어져 가리킨 줄을 덮는다.
  */
-const MEMO_OFFSET_U = (SLIDE_WIDTH + MEMO_GAP) / SLIDE_WIDTH;
 // 인출선이 카드 왼쪽 변에 닿는 높이. 0이면 모서리 꼭짓점에 꽂혀 선이 카드
 // 테두리와 겹쳐 보인다.
 const LEADER_DROP = 14;
-// onReady로 실제 높이를 받기 전까지 쓰는 임시 높이. 4:3 가정이라 16:9 자료에서는
-// 틀린 값인데, 첫 렌더에서 메모를 놓을 좌표계가 필요해 무엇이든 있어야 한다.
-// onReady가 오는 즉시 교정된다 — 이 값을 고정으로 쓰면 16:9(요즘 대다수)에서
-// 카드가 슬라이드 아래로 170px쯤 벗어난 채 굳는다.
-const FALLBACK_SLIDE_HEIGHT = SLIDE_WIDTH * 0.75;
 
 let memoSeq = 0;
 const nextMemoId = () => `memo-${(memoSeq += 1)}`;
@@ -53,9 +38,20 @@ export default function CanvasPage() {
   const [weeks, setWeeks] = useState([]);
   const [material, setMaterial] = useState(null);
   const [page, setPage] = useState(1);
-  // 슬라이드의 실제 높이. SlideBoard가 onReady로 주는 viewport.height다.
-  const [slideHeight, setSlideHeight] = useState(FALLBACK_SLIDE_HEIGHT);
-  const [view, setView] = useState({ x: 80, y: 40, zoom: 0.8 });
+  // 무대(.canvas-stage)의 크기. CanvasStage가 onMeasure로 준다. 레이아웃 전에는
+  // 0이고, canvasFit이 그것을 "아직 못 쟀다"로 받아 예전 고정폭으로 접는다.
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  /** 슬라이드 한 장의 높이 ÷ 폭. SlideBoard의 onReady가 **렌더 뒤에** 준다.
+   *
+   * 그래서 폭 맞추기가 2-pass다: 첫 프레임은 폭 축만 보고 그리고(canvasFit이
+   * aspect 0을 그렇게 접는다), onReady가 오면 높이 축까지 보고 다시 맞춘다.
+   * 4:3 자료에서 첫 프레임이 무대보다 높게 잡혀 한 번 줄어드는 것이 대가다.
+   * 없애려면 그리기 전에 page 1의 viewport만 미리 재야 한다 — SlideBoard에
+   * 로딩 단계가 하나 늘어난다.
+   */
+  const [aspect, setAspect] = useState(0);
+  const [view, setView] = useState(() =>
+    canvasFit({ stageWidth: 0, stageHeight: 0, aspect: 0 }).view);
   const [memos, setMemos] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -68,6 +64,25 @@ export default function CanvasPage() {
   // 열린다(setWeek·setPage가 한 배치로 커밋된 뒤 effect가 뒤이어 돌며 덮는다).
   // 열어야 할 쪽을 여기 실어 보내면 effect가 그걸 존중한다.
   const pendingPageRef = useRef(null);
+
+  const fit = canvasFit({ stageWidth: stage.width, stageHeight: stage.height, aspect });
+
+  /** 무대 크기·자료 비율이 바뀌면 카메라를 다시 맞춘다.
+   *
+   * 쪽 넘김은 여기 없다 — 확대해서 읽던 중에 다음 쪽으로 가면 카메라가 튀어
+   * 방금 보던 배율을 잃는다. 같은 문서 안에서는 카메라를 학생 손에 남긴다.
+   */
+  useEffect(() => {
+    setView(canvasFit({ stageWidth: stage.width, stageHeight: stage.height, aspect }).view);
+  }, [stage.width, stage.height, aspect]);
+
+  /** 같은 크기를 다시 담지 않는다 — ResizeObserver가 소수점 떨림으로 통지할 때
+   *  매번 새 객체를 넣으면 화면이 계속 다시 그려진다. */
+  const measure = useCallback(({ width, height }) => {
+    setStage((prev) => (prev.width === width && prev.height === height
+      ? prev
+      : { width, height }));
+  }, []);
 
   useEffect(() => {
     api("GET", "/classes/mine")
@@ -133,7 +148,10 @@ export default function CanvasPage() {
         anchor: {
           week, page, u: Math.min(1, Math.max(0, at.u)), v: Math.min(1, Math.max(0, at.v)),
           text: viewport ? anchorTextFor(items, viewport, at) : "",
-          at: { u: MEMO_OFFSET_U, v: at.v },
+          // 만든 순간의 카드 자리. 화면이 바뀌면 아래 렌더가 fit.memoOffsetU로
+          // 다시 놓으므로 이 값은 기록용이다 — 창을 줄인 뒤에도 카드가 슬라이드
+          // 밖에 남아야 한다.
+          at: { u: fit.memoOffsetU, v: at.v },
         },
       },
     ]);
@@ -212,8 +230,13 @@ export default function CanvasPage() {
   const visibleMemos = memos.filter(
     (memo) => memo.anchor.week === week && memo.anchor.page === page);
 
+  /* 화면 높이를 여기서 한 번만 나눈다. 예전에는 무대가
+     `height: calc(100vh - 112px)`로 스스로 잘랐는데, 112 = nav 48 + dock 64에
+     `.canvas-head`(41px)가 빠져 있어 페이지가 늘 41px 스크롤됐다 — 자를 값을
+     아는 곳과 높이를 가진 곳이 달랐기 때문이다. Nav까지 한 flex 열에 넣으면
+     무대는 `flex: 1`로 남은 것을 받고, 더할 숫자가 없으니 틀릴 숫자도 없다. */
   return (
-    <>
+    <div className="canvas-shell">
       <Nav />
       <div className="canvas-page">
         <div className="canvas-head">
@@ -223,25 +246,33 @@ export default function CanvasPage() {
         </div>
         {error && <p className="error canvas-error">{error}</p>}
 
-        <CanvasStage view={view} onViewChange={setView} onBackgroundPointerDown={dropEmpty}>
+        <CanvasStage
+          view={view}
+          onViewChange={setView}
+          onBackgroundPointerDown={dropEmpty}
+          onMeasure={measure}
+        >
           {material?.has_file ? (
             <div
               ref={slideElRef}
               className="canvas-slide"
-              style={{ width: SLIDE_WIDTH }}
+              style={{ width: fit.slideWidth }}
               onClick={addMemo}
               onContextMenu={addMemo}
             >
               <SlideBoard
                 fileUrl={material.file_url}
                 page={page}
-                width={SLIDE_WIDTH}
+                width={fit.slideWidth}
                 onReady={(ready) => {
                   slideRef.current = ready;
-                  // 실제 높이를 여기서 처음 안다. 이 값을 반영하지 않으면 16:9
-                  // 자료(506px)를 4:3 좌표계(675px)로 재게 되어 v가 1에 가까운
-                  // 메모가 슬라이드 아래로 170px쯤 벗어난다.
-                  if (ready.viewport?.height > 0) setSlideHeight(ready.viewport.height);
+                  // 비율을 여기서 처음 안다. 반영하지 않으면 16:9 자료를 4:3
+                  // 좌표계로 재게 되어 v가 1에 가까운 메모가 슬라이드 아래로
+                  // 170px쯤 벗어나고, 높이 축을 못 봐 4:3 자료가 무대를 넘친다.
+                  // 폭이 아니라 **비율**을 담는 이유: 폭은 우리가 정한 값이라
+                  // 되돌려 받을 필요가 없고, 비율만이 자료가 가진 사실이다.
+                  const { width, height } = ready.viewport ?? {};
+                  if (width > 0 && height > 0) setAspect(height / width);
                 }}
                 onError={() => setError("자료를 불러오지 못했어요.")}
               />
@@ -261,15 +292,15 @@ export default function CanvasPage() {
               은유를 깬다. 클릭은 아래 슬라이드가 받아야 하므로 pointer-events는
               CSS에서 끈다. */}
           {visibleMemos.length > 0 && (
-            <svg className="canvas-leaders" width={SLIDE_WIDTH} height={slideHeight}
+            <svg className="canvas-leaders" width={fit.slideWidth} height={fit.slideHeight}
                  aria-hidden="true">
               {visibleMemos.map((memo) => (
                 <line
                   key={memo.id}
-                  x1={memo.anchor.u * SLIDE_WIDTH}
-                  y1={memo.anchor.v * slideHeight}
-                  x2={memo.anchor.at.u * SLIDE_WIDTH}
-                  y2={memo.anchor.at.v * slideHeight + LEADER_DROP}
+                  x1={memo.anchor.u * fit.slideWidth}
+                  y1={memo.anchor.v * fit.slideHeight}
+                  x2={fit.memoOffsetU * fit.slideWidth}
+                  y2={memo.anchor.at.v * fit.slideHeight + LEADER_DROP}
                 />
               ))}
             </svg>
@@ -280,19 +311,23 @@ export default function CanvasPage() {
               className="canvas-pin"
               aria-hidden="true"
               style={{
-                left: memo.anchor.u * SLIDE_WIDTH,
-                top: memo.anchor.v * slideHeight,
+                left: memo.anchor.u * fit.slideWidth,
+                top: memo.anchor.v * fit.slideHeight,
               }}
             />
           ))}
 
+          {/* 카드의 가로 자리는 저장된 at.u가 아니라 **지금의** fit.memoOffsetU가
+              정한다. 창을 줄여 레인이 사라진 뒤에도 옛 값을 쓰면 카드가 화면
+              밖에 남고, 반대로 넓힌 뒤에는 슬라이드 안쪽에 떨어져 가리킨 줄을
+              덮는다. 세로는 앵커가 정한다 — 그건 가리킨 자리 그 자체다. */}
           {visibleMemos.map((memo) => (
             <div
               key={memo.id}
-              className="canvas-memo"
+              className={`canvas-memo${fit.memoOverlay ? " is-overlay" : ""}`}
               style={{
-                left: memo.anchor.at.u * SLIDE_WIDTH,
-                top: memo.anchor.at.v * slideHeight,
+                left: fit.memoOffsetU * fit.slideWidth,
+                top: memo.anchor.at.v * fit.slideHeight,
               }}
             >
               <MemoCard
@@ -314,8 +349,9 @@ export default function CanvasPage() {
           onPageChange={setPage}
           uploading={uploading}
           onUpload={upload}
+          onFitView={() => setView(fit.view)}
         />
       </div>
-    </>
+    </div>
   );
 }

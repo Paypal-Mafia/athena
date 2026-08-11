@@ -9,7 +9,7 @@
  * 사람이 동작하는 줄 안다. 서버가 그 값을 싣게 되면 그때 되살린다.
  */
 export default function BottomDock({
-  weeks, week, onWeekChange, pageCount, page, onPageChange, uploading, onUpload,
+  weeks, week, onWeekChange, pageCount, page, onPageChange, uploading, onUpload, onFitView,
 }) {
   return (
     <div className="dock">
@@ -29,6 +29,16 @@ export default function BottomDock({
         ))}
         {weeks.length === 0 && <span className="caption">아직 올린 자료가 없어요</span>}
       </div>
+
+      {/* 슬라이드가 열릴 때 무대에 꽉 맞으므로, 한 번 확대하면 종이가 화면보다
+          커진다 — 예전(zoom 0.8 시작)에는 없던 상황이라 돌아올 자리가 필요하다.
+          팬·줌은 손에 남기고 복구만 버튼으로 준다: 자동으로 되돌리면 확대해서
+          읽던 중에 화면이 튄다. */}
+      {pageCount > 0 && (
+        <button type="button" className="btn btn-sm dock-fit" onClick={onFitView}>
+          화면 맞추기
+        </button>
+      )}
 
       {pageCount > 0 && (
         <div className="dock-pager">
