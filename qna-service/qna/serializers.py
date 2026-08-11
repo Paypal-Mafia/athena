@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from .models import MAX_WEEK, MIN_WEEK, Question
-from .services.material import locate_evidence
+from .services.material import find_quote, locate_evidence
 
 # Postgres 행에 그대로 담기는 만큼 무한정 커지면 안 된다 — 20MB로 막는다.
 MAX_UPLOAD_SIZE = 20 * 1024 * 1024
@@ -16,8 +16,11 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Question
+        # anchor는 캔버스에서 온 질문에만 있고 나머지는 null이다. 복습 화면이
+        # 이 값으로 핀을 그릴지 말지를 가른다 — null인 것에 핀을 찍으면 없는
+        # 정밀도를 꾸며내는 것이고, 학생은 그 점을 근거로 읽는다.
         fields = ["id", "week", "content", "author_name", "created_at", "answer",
-                  "evidence", "source", "sources"]
+                  "evidence", "source", "sources", "anchor"]
 
     def get_answer(self, obj):
         """답변이 없으면 null. 프론트는 이때 "답변 준비 중"을 보여준다."""
@@ -96,6 +99,44 @@ class ArchivedQuestionSerializer(QuestionSerializer):
     """
 
     content = serializers.CharField(source="archive_text", read_only=True)
+
+    def get_evidence(self, obj):
+        """선배 질문의 근거를 **내 자료 위에서 다시 찾는다.**
+
+        부모는 답변에 적힌 쪽 번호를 그대로 믿는다. 같은 자료를 보는 내
+        질문에는 맞지만 선배 질문에는 틀리다 — 계보는 학수번호+학과로 잇고
+        (permissions.require_lineage_enrollment) 선배와 나는 다른 개설강좌,
+        곧 다른 PDF다. 교수가 슬라이드 한 장만 끼워 넣어도 12쪽이 서로 다른
+        내용이 된다. 번호를 믿으면 엉뚱한 슬라이드에 붙는데 화면상 멀쩡해
+        보여서 아무도 못 짚는다.
+
+        그래서 여기서는 번호가 아니라 인용문 글자로 자리를 찾고, `page`는
+        **읽는 사람의 쪽 번호**가 된다 — 화면이 그리는 자료가 그것이다.
+
+        못 찾으면 None이다. 쪽 번호로 물러나지 않는다. 그것이 위에 적은 그
+        실패로 정확히 되돌아가는 길이다 — 화면은 이 None을 보고 아무 표식도
+        그리지 않는다.
+        """
+        answer = getattr(obj, "answer", None)
+        if not answer or not answer.evidence_quote:
+            return None
+
+        week = answer.evidence_week or obj.week
+        material = (self.context.get("materials") or {}).get(week)
+        if not material:
+            return None
+
+        found = find_quote(material.page_map(), answer.evidence_quote)
+        if not found:
+            return None
+
+        page, spans = found
+        return {
+            "week": week,
+            "page": page,
+            "quote": answer.evidence_quote,
+            "spans": [list(span) for span in spans],
+        }
 
 
 class QuestionCreateSerializer(serializers.Serializer):

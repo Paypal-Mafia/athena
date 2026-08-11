@@ -30,6 +30,49 @@ def _my_materials(user, offering):
         owner=user, class_offering=offering)}
 
 
+def _my_lineage_materials(user, offering):
+    """{주차: 내 자료} — 같은 계보(학수번호+학과) 안에서 내가 올린 것.
+
+    계보 아카이브를 볼 때 `offering`은 **지난 학기 개설분**이다(프론트가
+    related-offerings로 먼저 고르고 그 id로 부른다). 내 자료는 이번 학기
+    개설분에 매여 있으므로 개설강좌로 좁히면 아무것도 안 나오고, 선배 질문은
+    영영 자리를 못 찾는다.
+
+    한 주차에 여러 학기 자료가 있으면 **가장 최근 학기 것**이 이긴다 — 지금
+    보고 있는 자료가 그것이기 때문이다. owner 조건은 그대로다: 남의 자료로
+    자리를 찾지 않는다.
+    """
+    rows = (ClassMaterial.objects
+            .filter(owner=user,
+                    class_offering__course_code=offering.course_code,
+                    class_offering__dept=offering.dept)
+            .select_related("class_offering")
+            .order_by("-class_offering__year", "-class_offering__semester"))
+    materials = {}
+    for row in rows:
+        materials.setdefault(row.week, row)
+    return materials
+
+
+def _narrow_to_week(questions, request):
+    """?week=N으로 좁힌 질의와 오류 응답. 오류가 있으면 질의는 None이다.
+
+    잘못된 week를 조용히 무시하면 화면이 **전체 목록을 그 주차 것으로 읽는다.**
+    """
+    raw = request.query_params.get("week")
+    if not raw:
+        return questions, None
+
+    try:
+        week = int(raw)
+    except ValueError:
+        week = None
+    if week is None or not MIN_WEEK <= week <= MAX_WEEK:
+        return None, Response({"detail": "week는 1~16 사이 정수여야 합니다."},
+                              status=status.HTTP_400_BAD_REQUEST)
+    return questions.filter(week=week), None
+
+
 class ClassQuestionsView(APIView):
     """수강 중인 수업의 질문 목록과 작성."""
 
@@ -38,6 +81,11 @@ class ClassQuestionsView(APIView):
         questions = (Question.objects
                      .filter(class_offering=offering)
                      .select_related("author", "answer"))
+        # 복습 화면은 한 주차 전체가 필요하다. 좁히지 못하면 페이지네이션
+        # (20건)에 옛 질문이 묻혀 그 주차의 절반만 그린다.
+        questions, error = _narrow_to_week(questions, request)
+        if error:
+            return error
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(questions, request)
         return paginator.get_paginated_response(
@@ -239,20 +287,17 @@ class RelatedQuestionsView(APIView):
                      .filter(class_offering=offering, archived=True)
                      .select_related("author", "answer"))
 
-        week = request.query_params.get("week")
-        if week:
-            try:
-                week_number = int(week)
-            except ValueError:
-                return Response({"detail": "week는 1~16 사이 정수여야 합니다."},
-                                status=status.HTTP_400_BAD_REQUEST)
-            if not MIN_WEEK <= week_number <= MAX_WEEK:
-                return Response({"detail": "week는 1~16 사이 정수여야 합니다."},
-                                status=status.HTTP_400_BAD_REQUEST)
-            questions = questions.filter(week=week_number)
+        questions, error = _narrow_to_week(questions, request)
+        if error:
+            return error
 
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(questions, request)
         return paginator.get_paginated_response(
-            ArchivedQuestionSerializer(page, many=True).data
+            ArchivedQuestionSerializer(
+                page, many=True,
+                # 선배가 남긴 쪽 번호는 **선배 자료의** 것이라 그대로 못 쓴다.
+                # 인용문을 내 자료에서 되찾으려면 내 자료가 여기 실려야 한다.
+                context={"materials": _my_lineage_materials(request.user, offering)},
+            ).data
         )
