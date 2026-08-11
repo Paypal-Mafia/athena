@@ -92,8 +92,11 @@ def judge_completeness(elements, answer, ask_judge):
     except Exception as exc:  # noqa: BLE001
         logger.warning("심판 호출·해석 실패 (%s) — 충실도를 재지 않는다.", exc)
         return None
-    if not isinstance(present, list) or len(present) != len(elements):
-        # 짝을 못 맞춘 답으로 비율을 내면 그 숫자가 거짓이 된다.
+    if (not isinstance(present, list) or len(present) != len(elements)
+            or not all(isinstance(hit, bool) for hit in present)):
+        # 짝을 못 맞춘 답, 혹은 참·거짓이 아닌 값(예: 문자열 "false")으로 비율을
+        # 내면 그 숫자가 거짓이 된다 — 문자열은 빈 것만 빼고 다 참으로 셌을
+        # 것이다.
         logger.warning("심판이 요소 %d개에 %r을 답했다 — 충실도를 재지 않는다.",
                        len(elements), present)
         return None
@@ -166,11 +169,17 @@ def with_retry(ask, retries=3, sleep=time.sleep):
     다른 오류까지 재시도로 덮으면 프롬프트 버그가 '가끔 실패'로 위장돼 원인이
     안 보인다. 대기 시간은 서버가 알려준 retryDelay를 그대로 쓴다 — 우리가
     임의로 정한 값보다 정확하다.
+
+    **인자 개수를 가리지 않는다.** `ask(week, question, history)`뿐 아니라
+    `judge(prompt)`처럼 인자가 하나뿐인 호출도 감쌀 수 있어야 한다 — 심판이
+    `ask`보다 호출 빈도가 낮지 않은데(오히려 문항당 하나씩 더 붐), 감싸지
+    않으면 할당량 429를 유일하게 기다리지 않는 호출자가 되어 지표가 조용히
+    편향된다.
     """
-    def wrapped(week, question, history):
+    def wrapped(*args):
         for attempt in range(retries):
             try:
-                return ask(week, question, history)
+                return ask(*args)
             except Exception as exc:  # noqa: BLE001
                 message = str(exc)
                 if not any(mark in message for mark in _QUOTA_MARKS):
@@ -259,6 +268,10 @@ def _summarize(scores):
         # 담겨야 할 요소를 몇 할 담았는가. 문항별 비율의 평균이다 — 합으로 세면
         # 요소가 많은 문항이 지표를 지배한다.
         "completeness_rate": _mean([s.get("completeness") for s in scores]),
+        # 심판이 429 등으로 일부 문항만 답했을 때, 몇 문항으로 낸 비율인지가
+        # 요약 어디에도 없으면 before/after 비교가 서로 다른 부분집합 위에서
+        # 이뤄져도 알 길이 없다. 분모를 그대로 드러낸다.
+        "completeness_count": sum(1 for s in scores if s.get("completeness") is not None),
         "latency_p50": _percentile(latencies, 0.50),
         "latency_p95": _percentile(latencies, 0.95),
         "prompt_tokens_avg": (sum(prompt_tokens) / len(prompt_tokens)
@@ -304,6 +317,17 @@ def load_suite(path):
         if kind == "trap" and case.get("expect_elements"):
             raise ValueError(f"[{case_id}] 함정 문항에는 expect_elements가 "
                              f"없어야 합니다. 거절이 정답입니다.")
+
+        # 대괄호를 빠뜨려 문자열 하나로 적으면(앞으로 있을 문항 작성에서 흔한
+        # 실수) build_judge_prompt가 글자를 하나씩 번호 매겨 심판에게 묻는다.
+        # 심판이 우연히 글자 수만큼 불리언을 돌려주면 길이 검사를 통과해
+        # 무의미한 비율이 completeness_rate에 섞여 들어간다.
+        elements = case.get("expect_elements")
+        if elements is not None and (
+                not isinstance(elements, list)
+                or not all(isinstance(item, str) for item in elements)):
+            raise ValueError(f"[{case_id}] expect_elements는 문자열의 리스트여야 "
+                             f"합니다: {elements!r}")
 
     return data
 

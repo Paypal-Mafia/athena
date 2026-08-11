@@ -32,6 +32,7 @@ METRICS = [
     ("page_accuracy", "근거 정확도", "ratio"),
     ("answer_accuracy", "답변 정확도", "ratio"),
     ("completeness_rate", "충실도", "ratio"),
+    ("completeness_count", "충실도 잰 문항", "num"),
     ("refusal_accuracy", "거절 정확도", "ratio"),
     ("latency_p50", "지연 p50", "ms"),
     ("latency_p95", "지연 p95", "ms"),
@@ -196,6 +197,11 @@ class Command(BaseCommand):
                 raw, _usage = answer_service.call_model_raw(
                     prompt, model=judge_model, schema=JUDGE_SCHEMA)
                 return raw
+
+            # ask와 같은 이유로 감싼다 — 오히려 심판이 문항당 호출을 하나씩 더
+            # 보태 할당량에 먼저 걸리는 쪽인데, 감싸지 않으면 유일하게 429를
+            # 기다리지 않는 호출자가 되어 충실도가 조용히 일부 문항으로만 계산된다.
+            judge = with_retry(judge, retries=options["retries"])
 
         chosen = ask_lines if cite == "lines" else ask
         scores = run_suite(cases, materials,

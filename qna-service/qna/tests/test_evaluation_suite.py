@@ -66,6 +66,21 @@ class TestLoadSuite:
             load_suite(write(tmp_path, [general(kind="trap", expect_pages=[],
                                                 expect_elements=["가"])]))
 
+    def test_요소를_문자열_하나로_적으면_거부한다(self, tmp_path):
+        """대괄호를 빠뜨리면 문자열이 그대로 온다 — 흔한 실수다.
+
+        검사가 없으면 build_judge_prompt가 그 문자열을 글자 하나씩 번호 매겨
+        심판에게 묻고, 심판이 우연히 글자 수만큼 불리언을 돌려주면 길이 검사를
+        통과해 무의미한 비율이 completeness_rate에 섞여 들어간다.
+        """
+        with pytest.raises(ValueError, match="expect_elements"):
+            load_suite(write(tmp_path, [general(
+                expect_elements="마지막 자리에 새 노드를 단다")]))
+
+    def test_요소_목록에_문자열이_아닌_항목이_있으면_거부한다(self, tmp_path):
+        with pytest.raises(ValueError, match="expect_elements"):
+            load_suite(write(tmp_path, [general(expect_elements=["가", 1])]))
+
     def test_요소가_없어도_적재된다(self, tmp_path):
         """요소 작성은 자료 접근을 요구하는 별도 작업이다. 없는 동안에도 기존
         지표는 그대로 돌아야 한다 — 필수로 만들면 세트가 못 열린다.

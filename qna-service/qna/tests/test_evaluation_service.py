@@ -124,6 +124,18 @@ class TestAggregate:
 
         assert aggregate(scores)["completeness_rate"] is None
 
+    def test_충실도를_잰_문항_수를_센다(self):
+        """심판이 429 등으로 일부만 답하면 completeness_rate의 분모가 줄어든다.
+
+        분모가 몇인지 요약 어디에도 없으면, before/after 비교가 서로 다른
+        (그리고 드러나지 않는) 부분집합 위에서 이뤄져도 알 길이 없다.
+        """
+        scores = [score_case(case(id="a"), outcome(), PAGES, completeness=1.0),
+                  score_case(case(id="b"), outcome(), PAGES, completeness=None),
+                  score_case(case(id="c"), outcome(), PAGES, completeness=0.5)]
+
+        assert aggregate(scores)["completeness_count"] == 2
+
     def test_유형별_충실도를_따로_본다(self):
         """설명형이 몰린 visual에서 향상이 보여야 한다. 전체 평균에 섞이면 묻힌다."""
         scores = [score_case(case(id="a", kind="general"), outcome(), PAGES, completeness=1.0),
@@ -196,6 +208,16 @@ class TestJudgeCompleteness:
         답으로 비율을 내면 그 숫자가 거짓이 된다.
         """
         assert judge_completeness(ELEMENTS, "답변", judge_saying(True, True)) is None
+
+    def test_참_거짓이_아닌_값을_참으로_세지_않는다(self):
+        """심판이 {"present": ["false", "false", "false"]}처럼 문자열로 답하면
+        전부 truthy라 sum이 3이 되어 1.0(전부 담김)으로 잘못 셀 수 있다. 짝은
+        맞으니 개수 검사만으로는 못 잡고, 값의 타입까지 봐야 한다.
+        """
+        def ask(prompt):
+            return '{"present": ["false", "false", "false"]}'
+
+        assert judge_completeness(ELEMENTS, "답변", ask) is None
 
 
 class TestJudgePrompt:
