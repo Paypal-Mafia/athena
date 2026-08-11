@@ -1,6 +1,7 @@
 import io
 from urllib.parse import quote
 
+from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -8,8 +9,20 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import MAX_WEEK, MIN_WEEK, Answer, ClassMaterial, Conversation, Question
-from .permissions import require_enrollment, require_lineage_enrollment
+from .models import (
+    MAX_WEEK,
+    MIN_WEEK,
+    Answer,
+    ClassMaterial,
+    Conversation,
+    Question,
+    WeekReport,
+)
+from .permissions import (
+    require_enrollment,
+    require_lineage_enrollment,
+    require_teaching,
+)
 from .serializers import (
     ArchivedQuestionSerializer,
     ConversationSerializer,
@@ -18,10 +31,13 @@ from .serializers import (
     MaterialUploadSerializer,
     QuestionCreateSerializer,
     QuestionSerializer,
+    WeekReportSerializer,
+    WeekReportSummarySerializer,
 )
 from .services.answer import generate_answer
 from .services.material import MaterialError, extract_pages
 from .services.summary import summarize
+from .services.week_report import build as build_week_report
 
 
 def _my_materials(user, offering):
@@ -264,6 +280,50 @@ class ClassConversationsView(APIView):
             if result:
                 conversation.apply_summary(result)
             return  # 요청 하나에 요약 하나. 밀린 것은 다음 조회에서 이어 만든다.
+
+
+class ClassWeekReportsView(APIView):
+    """교수용 — 이 강좌에서 질문이 있는 주차 목록."""
+
+    def get(self, request, class_id):
+        offering = require_teaching(request.user, class_id)
+        counted = (Question.objects
+                   .filter(class_offering=offering, archived=True)
+                   .values("week")
+                   .annotate(question_count=Count("id"))
+                   .order_by("week"))
+        built = set(WeekReport.objects
+                    .filter(class_offering=offering)
+                    .values_list("week", flat=True))
+        return Response(WeekReportSummarySerializer([
+            {"week": row["week"], "question_count": row["question_count"],
+             "has_report": row["week"] in built}
+            for row in counted
+        ], many=True).data)
+
+
+class ClassWeekReportDetailView(APIView):
+    """교수용 — 한 주차 리포트. 없으면 **조회할 때** 만든다.
+
+    별도 스케줄러를 들이지 않는 이유는 대화 요약과 같다 — 이 규모에서 크론을
+    들일 이유가 없고, 교수가 들어온 그때 만들어져 보이면 충분하다.
+
+    다만 만드는 데 모델 호출이 들어가므로 발표장에서는 `manage.py build_reports`로
+    미리 구워 두는 길을 남겼다. 미리 구운 주차는 여기서 그대로 읽힌다.
+    """
+
+    def get(self, request, class_id, week):
+        offering = require_teaching(request.user, class_id)
+        if not MIN_WEEK <= week <= MAX_WEEK:
+            return Response({"detail": f"week는 {MIN_WEEK}~{MAX_WEEK} 사이여야 합니다."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        report = WeekReport.objects.filter(class_offering=offering, week=week).first()
+        if report is None:
+            report = build_week_report(offering, week)
+        if report is None:
+            raise Http404("이 주차에는 아직 질문이 없습니다.")
+        return Response(WeekReportSerializer(report).data)
 
 
 class QuestionDetailView(APIView):

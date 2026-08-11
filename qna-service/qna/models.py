@@ -236,6 +236,110 @@ class ClassMaterial(models.Model):
         ).first()
 
 
+class WeekReport(models.Model):
+    """한 강좌 한 주차의 교수용 리포트 — "학생들이 어디서 막혔나".
+
+    `qna.services.concepts`가 돌려주는 개념 분류를 그대로 붙잡아 둔다. 열 때마다
+    다시 부르지 않는 이유는 셋이다: 발표장에서 모델 응답을 기다리게 되고, 같은
+    주차가 열 때마다 다르게 보이고, 모델이 한 번 실패하면 화면이 빈다.
+
+    **질문 원문을 복사하지 않고 id만 담는다.** 이 서비스에는 대화 중 질문을
+    아카이브용으로 다시 쓰는 경로가 있어(`Question.archived_content`) 원문을
+    복사하면 두 벌이 갈라진다. id만 담으면 화면은 항상 지금의 질문을 읽는다.
+
+    **요약문은 비어 있을 수 있다.** 집계는 개념 분류만으로 나오고 요약문은 그
+    위에 얹는 한 문단이라, 요약이 실패해도 리포트는 성립한다. 둘을 한 덩어리로
+    묶으면 문장 하나 때문에 집계 전체가 사라진다.
+    """
+
+    class_offering = models.ForeignKey("classes.ClassOffering", on_delete=models.CASCADE,
+                                       related_name="week_reports")
+    week = models.PositiveSmallIntegerField(
+        "주차", validators=[MinValueValidator(MIN_WEEK), MaxValueValidator(MAX_WEEK)]
+    )
+    # [{"name": "힙 순서 속성", "question_ids": [12, 15]}] — concepts.group_by_concept의
+    # "concepts"를 그대로 담는다. 모양을 바꾸면 그 서비스와 여기가 따로 걷는다.
+    concepts = models.JSONField("개념별 질문", default=list, blank=True)
+    # 어느 개념에도 안 붙은 질문 id. 화면에는 개수만 쓰지만, 분류가 얼마나
+    # 놓쳤는지를 나중에 재려면 어느 질문이었는지가 남아 있어야 한다.
+    untagged = models.JSONField("개념 없는 질문", default=list, blank=True)
+    summary = models.TextField("요약문", blank=True)
+    # auto_now라서 다시 구울 때마다 갱신된다. 교수가 "언제 기준인가"를 알아야 한다.
+    built_at = models.DateTimeField("만든 시각", auto_now=True)
+
+    class Meta:
+        verbose_name = "주차 리포트"
+        ordering = ["week"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["class_offering", "week"], name="uniq_week_report"
+            )
+        ]
+
+    def __str__(self):
+        return f"[{self.week}주차] {self.class_offering.name} 리포트"
+
+    def concept_rows(self):
+        """[{"name", "questions", "question_count", "student_count"}] — 많이 막힌 순.
+
+        저장된 id 중 **지금 존재하는 질문만** 되살린다. 리포트를 만든 뒤 질문이
+        지워질 수 있고, 그 자리에서 화면이 죽어선 안 된다.
+
+        인원(`student_count`)과 건수(`question_count`)를 따로 센다. 건수로만 세면
+        한 사람이 세 번 물은 개념이 세 명이 막힌 것처럼 보인다.
+
+        저장된 JSON이 기대한 모양이 아니면 그 항목을 버린다 — 손으로 고쳐진 행이나
+        옛 판이 화면을 무너뜨리지 않게 한다.
+        """
+        if not isinstance(self.concepts, list):
+            return []
+
+        wanted = set()
+        for item in self.concepts:
+            if isinstance(item, dict):
+                wanted.update(i for i in (item.get("question_ids") or [])
+                              if isinstance(i, int))
+        found = {question.id: question
+                 for question in Question.objects.filter(id__in=wanted)
+                                                 .select_related("author")}
+
+        rows = []
+        for item in self.concepts:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            questions = [found[i] for i in (item.get("question_ids") or [])
+                         if isinstance(i, int) and i in found]
+            if not questions:
+                continue  # 질문이 전부 사라진 개념은 "0명이 막혔다"로 남기지 않는다
+            rows.append({
+                "name": name,
+                "questions": questions,
+                "question_count": len(questions),
+                "student_count": len({question.author_id for question in questions}),
+            })
+        # 많이 막힌 개념이 위로. 이 순서가 리포트의 요점이다. 인원이 같으면
+        # 건수로 가른다 - 같은 인원이면 더 많이 물은 쪽이 더 막힌 자리다.
+        rows.sort(key=lambda row: (-row["student_count"], -row["question_count"]))
+        return rows
+
+    def untagged_questions(self):
+        """어느 개념에도 안 붙은 질문 — 저장된 순서대로, 지금 존재하는 것만.
+
+        분류가 실패한 주차에는 **모든 질문**이 여기 있다. 그래서 이 목록이 비면
+        "놓친 질문이 없다"이고, 가득하면 "개념으로는 못 묶었지만 질문은 있다"다.
+        둘 다 교수가 봐야 하는 상태라 어느 쪽도 감추지 않는다.
+        """
+        if not isinstance(self.untagged, list):
+            return []
+        ids = [i for i in self.untagged if isinstance(i, int)]
+        found = {question.id: question
+                 for question in Question.objects.filter(id__in=ids)}
+        return [found[i] for i in ids if i in found]
+
+
 class Answer(models.Model):
     """질문당 AI 답변 1개. 생성에 실패하면 아예 만들지 않는다.
 

@@ -17,6 +17,18 @@ def other_user(db):
 
 
 @pytest.fixture
+def professor(db):
+    """`offering` 픽스처의 메인교수명·개설학과와 맞는 계정.
+
+    학번 자리에 교번을 넣는다. 우리 쪽 구조는 학생과 다르지 않다 — 교수를
+    가르는 것은 계정의 플래그가 아니라 시간표와의 대조다(qna/permissions.py).
+    """
+    return get_user_model().objects.create_user(
+        username="P0001", password="pw1234", name="김효숙", major="컴퓨터공학과"
+    )
+
+
+@pytest.fixture
 def offering(db):
     from classes.models import ClassOffering
 

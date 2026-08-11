@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from .models import ClassOffering, Enrollment
 from .serializers import ClassOfferingSerializer
 from .services.semester import current_week
+from .services.teaching import taught_by
 
 
 def current_semester_queryset():
@@ -40,6 +41,23 @@ class MyClassesView(APIView):
             enrollments__user=request.user, year=year, semester=semester,
         ).order_by("name")
         return Response(ClassOfferingSerializer(mine, many=True).data)
+
+
+class TeachingClassesView(APIView):
+    """내가 가르치는 이번 학기 강좌.
+
+    `/classes/mine`은 수강등록을 본다. 교수는 자기 수업에 등록하지 않으므로 그
+    목록이 항상 비고, 리포트 화면까지 갈 길이 없다. 그래서 문을 따로 낸다.
+
+    판정은 `services.teaching.taught_by` 하나로 한다 — 리포트 문(require_teaching)과
+    같은 규칙이라 "목록에는 보이는데 안 열리는 강좌"가 생기지 않는다.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        taught = taught_by(request.user, current_semester_queryset()).order_by("name")
+        return Response(ClassOfferingSerializer(taught, many=True).data)
 
 
 class EnrollView(APIView):

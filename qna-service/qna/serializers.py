@@ -164,6 +164,55 @@ class ConversationSerializer(serializers.Serializer):
         return QuestionSerializer(turns, many=True, context=self.context).data
 
 
+class WeekReportSerializer(serializers.Serializer):
+    """교수님이 읽는 한 주차 — 개념, 막힌 인원, 질문 원문, 요약문 한 문단.
+
+    **질문은 문자열로만 내려간다.** id도 작성자도 담지 않는다. 필드를 비워 두는
+    것과 자리를 안 만드는 것은 다르다 — 자리가 있으면 언젠가 화면이 그것을 그리고,
+    이름이 보인다는 걸 알면 학생은 솔직하게 못 묻는다. 그러면 이 리포트의 재료
+    자체가 마른다. 교수가 개별 학생을 짚고 들어갈 경로도 여기서 함께 닫힌다.
+    """
+
+    week = serializers.IntegerField(read_only=True)
+    summary = serializers.CharField(read_only=True)
+    built_at = serializers.DateTimeField(read_only=True)
+    question_count = serializers.SerializerMethodField()
+    concepts = serializers.SerializerMethodField()
+    untagged = serializers.SerializerMethodField()
+
+    def get_concepts(self, obj):
+        return [{
+            "name": row["name"],
+            "student_count": row["student_count"],
+            "question_count": row["question_count"],
+            "questions": [question.archive_text for question in row["questions"]],
+        } for row in obj.concept_rows()]
+
+    def get_untagged(self, obj):
+        return [question.archive_text for question in obj.untagged_questions()]
+
+    def get_question_count(self, obj):
+        """화면에 실제로 보이는 질문 수.
+
+        저장된 id 중 사라진 것은 위 두 목록에서 이미 빠졌다. 여기서 DB를 따로
+        세면 화면의 합과 이 숫자가 어긋나고, 교수는 그 차이를 설명받을 길이 없다.
+        """
+        tagged = sum(row["question_count"] for row in obj.concept_rows())
+        return tagged + len(obj.untagged_questions())
+
+
+class WeekReportSummarySerializer(serializers.Serializer):
+    """주차 목록용 — 어느 주차에 질문이 몇 건 있고, 리포트가 이미 구워졌는지.
+
+    `has_report`가 거짓인 주차는 열었을 때 그 자리에서 만들어진다. 화면이 그
+    둘을 다르게 그릴 수 있어야 교수가 몇 초를 기다릴 이유를 안다.
+    """
+
+    week = serializers.IntegerField(read_only=True)
+    question_count = serializers.IntegerField(read_only=True)
+    has_report = serializers.BooleanField(read_only=True)
+
+
 class MaterialUploadSerializer(serializers.Serializer):
     week = serializers.IntegerField(min_value=MIN_WEEK, max_value=MAX_WEEK)
     file = serializers.FileField()
