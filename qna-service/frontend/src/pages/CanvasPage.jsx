@@ -1,35 +1,33 @@
-/** 캔버스 작업공간 — 슬라이드 위의 한 지점을 가리키며 묻는다.
+/** 복습 화면 — 한 주차 전 페이지를 세로로 이어 놓고, 각 쪽 옆에 그 쪽에서
+ *  나온 질문을 세운다.
  *
- * 기존 /class/:id를 대체하지 않고 옆에 선다(스펙 결정 4). 캔버스가 서면 그때
- * 갈아끼운다 — 학술제 데모 직전이라 되돌릴 길을 남긴다.
+ * **읽기 전용이다.** 슬라이드를 눌러 메모를 다는 조작은 없앴다. 질문은 수업용
+ * 화면(/class/:id)에서만 하고, 여기는 쌓인 것을 되짚는 자리다. 그 결과 앵커
+ * 추출·메모 상태기계·전송 실패 처리가 통째로 사라졌고, 슬라이드에 텍스트
+ * 레이어가 필요 없어져 34쪽을 한 화면에 늘어놓는 일이 감당 가능해졌다.
+ *
+ * 카드가 쌓인 높이가 곧 그 쪽에서 막힌 사람 수다. 줌을 빼면 학기 어디에서
+ * 질문이 몰렸는지가 한눈에 보인다 — 한 장씩 넘겨서는 볼 수 없던 것이다.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { api, ApiError, flattenErrors } from "../api";
+import { api } from "../api";
 import Nav from "../Nav";
-import { anchorTextFor } from "./anchorText";
-import BottomDock from "./BottomDock";
+import AnswerSources from "./AnswerSources";
 import { canvasFit } from "./canvasGeometry";
 import CanvasStage from "./CanvasStage";
-import MemoCard from "./MemoCard";
+import { groupQuestionsByPage } from "./reviewCards";
+import { fetchSeniorQuestions } from "./seniorArchive";
 import SlideBoard from "./SlideBoard";
-import { weekFromFilename } from "./materialWeek";
 import "./canvas.css";
 
-/** 슬라이드 폭·메모 자리·초기 뷰는 무대 크기가 정한다 — canvasGeometry.canvasFit.
- *
- * 예전에는 폭이 900 고정이고 뷰가 zoom 0.8로 열려, 1440px 화면에서 PDF가 720px로
- * 떴다(무대의 절반이 빈 회색). 고정값을 하나 지우는 대신 계산을 순수 함수로 빼는
- * 쪽을 택한 이유는, 폭을 바꾸면 **메모 자리가 함께 움직여야 하기 때문이다** —
- * 두 계산이 서로를 모르는 순간 카드가 슬라이드 안쪽에 떨어져 가리킨 줄을 덮는다.
- */
-// 인출선이 카드 왼쪽 변에 닿는 높이. 0이면 모서리 꼭짓점에 꽂혀 선이 카드
-// 테두리와 겹쳐 보인다.
-const LEADER_DROP = 14;
+const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
 
-let memoSeq = 0;
-const nextMemoId = () => `memo-${(memoSeq += 1)}`;
+/** 슬라이드 사이 간격과 카드 열의 폭(world 좌표). */
+const ROW_GAP = 48;
+const CARD_COLUMN = 260;
+const CARD_GAP = 24;
 
 export default function CanvasPage() {
   const { id } = useParams();
@@ -37,47 +35,27 @@ export default function CanvasPage() {
   const [week, setWeek] = useState(1);
   const [weeks, setWeeks] = useState([]);
   const [material, setMaterial] = useState(null);
-  const [page, setPage] = useState(1);
-  // 무대(.canvas-stage)의 크기. CanvasStage가 onMeasure로 준다. 레이아웃 전에는
-  // 0이고, canvasFit이 그것을 "아직 못 쟀다"로 받아 예전 고정폭으로 접는다.
+  const [mine, setMine] = useState([]);
+  const [seniors, setSeniors] = useState([]);
   const [stage, setStage] = useState({ width: 0, height: 0 });
-  /** 슬라이드 한 장의 높이 ÷ 폭. SlideBoard의 onReady가 **렌더 뒤에** 준다.
-   *
-   * 그래서 폭 맞추기가 2-pass다: 첫 프레임은 폭 축만 보고 그리고(canvasFit이
-   * aspect 0을 그렇게 접는다), onReady가 오면 높이 축까지 보고 다시 맞춘다.
-   * 4:3 자료에서 첫 프레임이 무대보다 높게 잡혀 한 번 줄어드는 것이 대가다.
-   * 없애려면 그리기 전에 page 1의 viewport만 미리 재야 한다 — SlideBoard에
-   * 로딩 단계가 하나 늘어난다.
-   */
   const [aspect, setAspect] = useState(0);
   const [view, setView] = useState(() =>
     canvasFit({ stageWidth: 0, stageHeight: 0, aspect: 0 }).view);
-  const [memos, setMemos] = useState([]);
-  const [uploading, setUploading] = useState(false);
+  // 펼쳐 놓은 카드. 한 번에 하나다 — 여럿이 열려 있으면 어느 답이 어느 질문의
+  // 것인지 줄이 꼬인다.
+  const [openCard, setOpenCard] = useState(null);
   const [error, setError] = useState("");
 
-  // 슬라이드의 텍스트 아이템. 앵커 추출이 쓴다 — 상태로 두면 매번 다시 그린다.
-  const slideRef = useRef({ items: [], viewport: null });
-  const slideElRef = useRef(null);
-  // 주차를 바꾸면 아래 effect가 자료를 다시 불러오면서 1쪽으로 되돌린다. 크로스위크
-  // 근거로 갈 때는 그게 정확히 방해가 된다 — "3주차 12쪽"을 눌렀는데 3주차 1쪽이
-  // 열린다(setWeek·setPage가 한 배치로 커밋된 뒤 effect가 뒤이어 돌며 덮는다).
-  // 열어야 할 쪽을 여기 실어 보내면 effect가 그걸 존중한다.
-  const pendingPageRef = useRef(null);
-
   const fit = canvasFit({ stageWidth: stage.width, stageHeight: stage.height, aspect });
+  // 비율을 모를 때의 가정도 canvasFit이 들고 있다 — 여기서 다시 정하면 두 곳이
+  // 어긋나 빈 종이와 실제 슬라이드의 높이가 달라지고, 그리는 순간 줄이 밀린다.
+  const { slideWidth, slideHeight } = fit;
+  const pageCount = material?.page_count ?? 0;
 
-  /** 무대 크기·자료 비율이 바뀌면 카메라를 다시 맞춘다.
-   *
-   * 쪽 넘김은 여기 없다 — 확대해서 읽던 중에 다음 쪽으로 가면 카메라가 튀어
-   * 방금 보던 배율을 잃는다. 같은 문서 안에서는 카메라를 학생 손에 남긴다.
-   */
   useEffect(() => {
     setView(canvasFit({ stageWidth: stage.width, stageHeight: stage.height, aspect }).view);
   }, [stage.width, stage.height, aspect]);
 
-  /** 같은 크기를 다시 담지 않는다 — ResizeObserver가 소수점 떨림으로 통지할 때
-   *  매번 새 객체를 넣으면 화면이 계속 다시 그려진다. */
   const measure = useCallback(({ width, height }) => {
     setStage((prev) => (prev.width === width && prev.height === height
       ? prev
@@ -86,7 +64,7 @@ export default function CanvasPage() {
 
   useEffect(() => {
     api("GET", "/classes/mine")
-      .then((mine) => setOffering(mine.find((c) => String(c.id) === id) ?? null))
+      .then((rows) => setOffering(rows.find((c) => String(c.id) === id) ?? null))
       .catch(() => {});
     api("GET", "/semester/current").then((s) => setWeek(s.week)).catch(() => {});
     api("GET", `/classes/${id}/materials`)
@@ -96,262 +74,208 @@ export default function CanvasPage() {
 
   useEffect(() => {
     let ignore = false;
-    // 평소에는 1쪽부터. 근거를 눌러 온 것이면 그 쪽을 연다.
-    setPage(pendingPageRef.current ?? 1);
-    // 쓰고 나면 반드시 비운다. 안 비우면 다음에 주차를 그냥 바꿀 때 옛 근거의
-    // 쪽수가 되살아나 엉뚱한 쪽이 열린다.
-    pendingPageRef.current = null;
+    setOpenCard(null);
+    setError("");
     api("GET", `/classes/${id}/materials/${week}`)
       .then((m) => { if (!ignore) setMaterial(m); })
       .catch(() => { if (!ignore) setMaterial(null); });
+
+    // 주차로 좁혀 부른다. 좁히지 않으면 페이지네이션 20건에 옛 질문이 묻혀
+    // 이 주차의 절반만 그려진다.
+    api("GET", `/classes/${id}/questions?week=${week}`)
+      .then((page) => { if (!ignore) setMine(page?.results ?? []); })
+      .catch(() => { if (!ignore) setMine([]); });
+
+    fetchSeniorQuestions(api, id, week)
+      .then((rows) => { if (!ignore) setSeniors(rows); })
+      .catch(() => { if (!ignore) setSeniors([]); });
+
     return () => { ignore = true; };
   }, [id, week]);
 
-  /** 쪽·주차가 바뀌는 순간 앵커 원본을 비운다.
-   *
-   * SlideBoard가 다음 쪽을 다 그려 onReady를 부르기 전까지 slideRef는 **이전
-   * 쪽의 items**를 들고 있다. 그 사이에 클릭하면 anchor.page는 새 쪽인데
-   * anchor.text는 옛 쪽 문장이라, 서버가 엉뚱한 맥락을 받는다.
-   * 비어 있으면 anchorTextFor를 부르지 않아 text가 빈 문자열이 되는데, 그것은
-   * 정의된 동작이다(글자 없는 자리를 가리킨 것과 같다).
-   */
-  useEffect(() => {
-    slideRef.current = { items: [], viewport: null };
-  }, [week, page]);
+  const { byPage, unplaced } = useMemo(
+    () => groupQuestionsByPage({ mine, seniors, week }), [mine, seniors, week]);
 
-  /** 슬라이드 위의 화면 좌표 → 페이지 정규화 좌표.
-   *
-   * canvasGeometry의 screenToWorld를 거치지 않는다. 클릭 좌표와 슬라이드
-   * 사각형이 **둘 다 변환 후 화면 좌표**라, 그 비율은 배율·이동에 무관하게
-   * 그대로 정규화 좌표가 된다. world를 거치면 같은 답을 더 돌아서 얻는다.
-   */
-  function pointAt(event) {
-    const box = slideElRef.current?.getBoundingClientRect();
-    if (!box || !(box.width > 0)) return { u: 0.5, v: 0.5 };
-    return {
-      u: (event.clientX - box.left) / box.width,
-      v: (event.clientY - box.top) / box.height,
-    };
-  }
-
-  function addMemo(event) {
-    event.preventDefault();
-    const at = pointAt(event);
-    const { items, viewport } = slideRef.current;
-    setMemos((prev) => [
-      // 쓰다 만 메모는 하나만 있으면 된다. 두 개가 열려 있으면 어느 쪽에 쓰는지 모른다.
-      ...prev.filter((memo) => memo.status !== "editing"),
-      {
-        id: nextMemoId(),
-        status: "editing",
-        content: "",
-        anchor: {
-          week, page, u: Math.min(1, Math.max(0, at.u)), v: Math.min(1, Math.max(0, at.v)),
-          text: viewport ? anchorTextFor(items, viewport, at) : "",
-          // 만든 순간의 카드 자리. 화면이 바뀌면 아래 렌더가 fit.memoOffsetU로
-          // 다시 놓으므로 이 값은 기록용이다 — 창을 줄인 뒤에도 카드가 슬라이드
-          // 밖에 남아야 한다.
-          at: { u: fit.memoOffsetU, v: at.v },
-        },
-      },
-    ]);
-  }
-
-  /** 안 쓴 메모는 남기지 않는다 — 클릭이 곧 생성이라 쓰레기가 금방 쌓인다. */
-  const dropEmpty = () =>
-    setMemos((prev) => prev.filter((memo) => memo.status !== "editing"));
-
-  const patch = (memoId, changes) =>
-    setMemos((prev) => prev.map((memo) =>
-      (memo.id === memoId ? { ...memo, ...changes } : memo)));
-
-  async function ask(memo, text) {
-    patch(memo.id, { status: "sending", content: text, error: "" });
-    try {
-      const created = await api("POST", `/classes/${id}/questions`,
-                                { content: text, week, anchor: memo.anchor });
-      patch(memo.id, {
-        status: "answered",
-        answer: created.answer,
-        evidence: created.evidence,
-        source: created.source,
-        sources: created.sources,
-      });
-    } catch (err) {
-      patch(memo.id, {
-        status: "failed",
-        error: err instanceof ApiError ? flattenErrors(err.data) : "서버에 연결할 수 없어요.",
-      });
-    }
-  }
-
-  /** 근거 슬라이드로 데려간다. 칠하지 않고 가리킨다(스펙 결정 6). */
-  function showSource(evidence) {
-    if (evidence.week && evidence.week !== week) {
-      // 다른 주차다. 여기서 setPage를 불러봐야 자료 로딩 effect의 setPage(1)에
-      // 덮인다 — 열 쪽을 ref로 넘겨 그 effect가 직접 열게 한다.
-      pendingPageRef.current = evidence.page;
-      setWeek(evidence.week);
-      return;
-    }
-    setPage(evidence.page);
-  }
-
-  async function upload(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setError("");
-    setUploading(true);
-    const target = weekFromFilename(file.name) ?? week;
-    try {
-      const form = new FormData();
-      form.append("week", String(target));
-      form.append("file", file);
-      await api("POST", `/classes/${id}/materials`, form);
-      setWeek(target);
-      setMaterial(await api("GET", `/classes/${id}/materials/${target}`));
-      setWeeks((prev) => (prev.includes(target) ? prev : [...prev, target].sort((a, b) => a - b)));
-      setPage(1);
-    } catch (err) {
-      setError(err instanceof ApiError ? flattenErrors(err.data) : "자료를 올리지 못했어요.");
-    } finally {
-      setUploading(false);
-      event.target.value = "";
-    }
-  }
-
-  /** 지금 보고 있는 슬라이드에 꽂힌 메모만 그린다.
-   *
-   * 전부 그리면 5주차 1쪽에 꽂은 메모가 3주차 12쪽 슬라이드 위에 그대로 떠서,
-   * 이 화면의 전제("메모는 꽂힌 자리에 있다")가 바로 무너진다. 쓰다 만 메모도
-   * 같은 규칙을 따른다 — 예외를 두면 주차를 옮긴 뒤 남의 슬라이드 위에서
-   * 질문을 쓰게 된다.
-   */
-  const visibleMemos = memos.filter(
-    (memo) => memo.anchor.week === week && memo.anchor.page === page);
-
-  /* 화면 높이를 여기서 한 번만 나눈다. 예전에는 무대가
-     `height: calc(100vh - 112px)`로 스스로 잘랐는데, 112 = nav 48 + dock 64에
-     `.canvas-head`(41px)가 빠져 있어 페이지가 늘 41px 스크롤됐다 — 자를 값을
-     아는 곳과 높이를 가진 곳이 달랐기 때문이다. Nav까지 한 flex 열에 넣으면
-     무대는 `flex: 1`로 남은 것을 받고, 더할 숫자가 없으니 틀릴 숫자도 없다. */
   return (
+    // .canvas-shell이 화면 높이를 나누는 유일한 자리다 — Nav까지 이 열 안에
+    // 들어와야 무대가 빼기 없이 남은 것을 받는다.
     <div className="canvas-shell">
       <Nav />
       <div className="canvas-page">
-        <div className="canvas-head">
-          <Link to="/" className="caption">← 내 수업</Link>
-          <span className="canvas-title">{offering?.name ?? "수업"}</span>
-          <Link to={`/class/${id}`} className="caption">목록으로 보기</Link>
+        {/* 수업용 화면과 같은 머리띠를 쓴다. 하단 독은 없앴다 — 쪽 넘김이
+            사라지면서 남는 것이 주차 하나뿐이라, 조작 하나만 든 띠를 화면
+            아래에 따로 두는 것이 자리를 더 먹었다. */}
+        <div className="classbar">
+          <Link to="/" className="classbar-back" aria-label="내 수업으로">‹</Link>
+          <span className="classbar-name">{offering?.name ?? "수업"}</span>
+          {offering && (
+            <>
+              <span className="chip">{offering.section}분반</span>
+              <span className="chip">{offering.professor}</span>
+              <span className="caption classbar-when">{offering.schedule}</span>
+            </>
+          )}
+          <span className="classbar-gap" />
+          <label className="classbar-week">
+            <span className="sr-only">주차</span>
+            <select value={week} onChange={(e) => setWeek(Number(e.target.value))}>
+              {WEEKS.map((w) => (
+                <option key={w} value={w}>
+                  {w}주차{weeks.includes(w) ? "" : " (자료 없음)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="btn btn-sm"
+                  onClick={() => setView(fit.view)}>화면 맞추기</button>
+          <Link to={`/class/${id}`} className="classbar-link">수업 모드 ›</Link>
         </div>
+
         {error && <p className="error canvas-error">{error}</p>}
 
-        <CanvasStage
-          view={view}
-          onViewChange={setView}
-          onBackgroundPointerDown={dropEmpty}
-          onMeasure={measure}
-        >
-          {material?.has_file ? (
-            <div
-              ref={slideElRef}
-              className="canvas-slide"
-              style={{ width: fit.slideWidth }}
-              onClick={addMemo}
-              onContextMenu={addMemo}
-            >
-              <SlideBoard
-                fileUrl={material.file_url}
-                page={page}
-                width={fit.slideWidth}
-                onReady={(ready) => {
-                  slideRef.current = ready;
-                  // 비율을 여기서 처음 안다. 반영하지 않으면 16:9 자료를 4:3
-                  // 좌표계로 재게 되어 v가 1에 가까운 메모가 슬라이드 아래로
-                  // 170px쯤 벗어나고, 높이 축을 못 봐 4:3 자료가 무대를 넘친다.
-                  // 폭이 아니라 **비율**을 담는 이유: 폭은 우리가 정한 값이라
-                  // 되돌려 받을 필요가 없고, 비율만이 자료가 가진 사실이다.
-                  const { width, height } = ready.viewport ?? {};
-                  if (width > 0 && height > 0) setAspect(height / width);
-                }}
-                onError={() => setError("자료를 불러오지 못했어요.")}
-              />
+        <CanvasStage view={view} onViewChange={setView} onMeasure={measure}
+                     onBackgroundPointerDown={() => setOpenCard(null)}>
+          {pageCount > 0 && material?.has_file ? (
+            <div className="stream" style={{ width: slideWidth + CARD_GAP + CARD_COLUMN }}>
+              {Array.from({ length: pageCount }, (_, i) => i + 1).map((number) => (
+                <PageRow
+                  key={number}
+                  number={number}
+                  fileUrl={material.file_url}
+                  width={slideWidth}
+                  height={slideHeight}
+                  gap={ROW_GAP}
+                  cards={byPage[number]}
+                  openCard={openCard}
+                  onOpenCard={setOpenCard}
+                  onAspect={setAspect}
+                  onError={() => setError("자료를 불러오지 못했어요.")}
+                />
+              ))}
+
+              {unplaced.length > 0 && (
+                <section className="stream-unplaced" style={{ width: slideWidth }}>
+                  <span className="overline">자리를 못 찾은 질문 {unplaced.length}건</span>
+                  {/* 근거가 없거나 다른 주차를 근거로 답한 내 질문들이다. 버리면
+                      물어본 적 있는 질문이 사라져, 자기가 안 물어봤다고 믿는다. */}
+                  <ul className="list">
+                    {unplaced.map((question) => (
+                      <li key={question.id} className="list-item">
+                        <p className="q">{question.content}</p>
+                        {question.answer && <p className="caption">{question.answer}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           ) : (
             <div className="canvas-empty card card-pad" style={{ width: 420 }}>
-              <p>{week}주차 강의자료를 올리면 슬라이드 위에 바로 물어볼 수 있어요.</p>
-              <p className="caption">🔒 올린 자료는 본인만 봅니다. 공유되는 것은 질문과 답변뿐입니다.</p>
+              <p>{week}주차 강의자료가 아직 없어요.</p>
+              <p className="caption">
+                자료는 수업 모드에서 올립니다. 여기는 쌓인 것을 되짚는 화면이에요.
+              </p>
+              <Link to={`/class/${id}`} className="btn btn-sm">수업 모드로 가기</Link>
             </div>
           )}
-
-          {/* 핀과 인출선. 학생이 **자기가 어디를 찍었는지** 볼 수 있어야 한다 —
-              안 그리면 가리켜서 묻는다는 이 화면의 조작이 화면에 나타나지 않는다.
-              근거 상자와 같은 호박색(--evidence-line)을 쓴다: 둘 다 "여기가 그
-              자리"라는 같은 역할이다. 슬라이드 위에 얹히는 것이라 움직이지
-              않는다 — 애니메이션·글로우는 UI처럼 보여서 종이 위의 표식이라는
-              은유를 깬다. 클릭은 아래 슬라이드가 받아야 하므로 pointer-events는
-              CSS에서 끈다. */}
-          {visibleMemos.length > 0 && (
-            <svg className="canvas-leaders" width={fit.slideWidth} height={fit.slideHeight}
-                 aria-hidden="true">
-              {visibleMemos.map((memo) => (
-                <line
-                  key={memo.id}
-                  x1={memo.anchor.u * fit.slideWidth}
-                  y1={memo.anchor.v * fit.slideHeight}
-                  x2={fit.memoOffsetU * fit.slideWidth}
-                  y2={memo.anchor.at.v * fit.slideHeight + LEADER_DROP}
-                />
-              ))}
-            </svg>
-          )}
-          {visibleMemos.map((memo) => (
-            <div
-              key={`pin-${memo.id}`}
-              className="canvas-pin"
-              aria-hidden="true"
-              style={{
-                left: memo.anchor.u * fit.slideWidth,
-                top: memo.anchor.v * fit.slideHeight,
-              }}
-            />
-          ))}
-
-          {/* 카드의 가로 자리는 저장된 at.u가 아니라 **지금의** fit.memoOffsetU가
-              정한다. 창을 줄여 레인이 사라진 뒤에도 옛 값을 쓰면 카드가 화면
-              밖에 남고, 반대로 넓힌 뒤에는 슬라이드 안쪽에 떨어져 가리킨 줄을
-              덮는다. 세로는 앵커가 정한다 — 그건 가리킨 자리 그 자체다. */}
-          {visibleMemos.map((memo) => (
-            <div
-              key={memo.id}
-              className={`canvas-memo${fit.memoOverlay ? " is-overlay" : ""}`}
-              style={{
-                left: fit.memoOffsetU * fit.slideWidth,
-                top: memo.anchor.at.v * fit.slideHeight,
-              }}
-            >
-              <MemoCard
-                memo={{ ...memo, at: memo.anchor.at }}
-                onSubmit={(text) => ask(memo, text)}
-                onCancel={() => setMemos((prev) => prev.filter((m) => m.id !== memo.id))}
-                onShowSource={showSource}
-              />
-            </div>
-          ))}
         </CanvasStage>
-
-        <BottomDock
-          weeks={weeks}
-          week={week}
-          onWeekChange={setWeek}
-          pageCount={material?.page_count ?? 0}
-          page={page}
-          onPageChange={setPage}
-          uploading={uploading}
-          onUpload={upload}
-          onFitView={() => setView(fit.view)}
-        />
       </div>
+    </div>
+  );
+}
+
+/** 한 쪽 — 쪽 번호, 슬라이드, 그 쪽에서 나온 질문 카드.
+ *
+ * 보이는 쪽만 실제로 그린다. pdf.js는 페이지마다 캔버스를 만들어서, 34쪽을
+ * 한꺼번에 그리면 브라우저가 메모리로 죽는다. 안 보이는 쪽은 같은 크기의 빈
+ * 종이가 자리를 잡아 두므로 스크롤 길이는 처음부터 정확하다.
+ */
+function PageRow({ number, fileUrl, width, height, gap, cards, openCard, onOpenCard,
+                   onAspect, onError }) {
+  const rowRef = useRef(null);
+  // 1쪽은 처음부터 그린다. 비율(aspect)을 아는 길이 이것뿐이라, 이걸 늦추면
+  // 전체 배치가 임시 비율로 한 번 그려졌다가 통째로 튄다.
+  const [visible, setVisible] = useState(number === 1);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || visible || typeof IntersectionObserver === "undefined") return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      // 한 번 보이면 계속 그려 둔다. 되돌리면 스크롤을 오갈 때마다 다시 그려
+      // 화면이 깜빡이고, 그 비용이 아끼려던 메모리보다 크다.
+      if (entries.some((entry) => entry.isIntersecting)) setVisible(true);
+    }, { root: row.closest(".canvas-stage"), rootMargin: "400px" });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return (
+    <div className="stream-row" ref={rowRef} style={{ marginBottom: gap }}>
+      <div className="stream-num">
+        <span>{number}</span>
+        {cards?.total > 0 && <span className="stream-count">{cards.total}건</span>}
+      </div>
+
+      <div className="stream-slide" style={{ width, height }}>
+        {visible ? (
+          <SlideBoard
+            fileUrl={fileUrl}
+            page={number}
+            width={width}
+            onReady={(ready) => {
+              if (ready.viewport?.width > 0) {
+                onAspect(ready.viewport.height / ready.viewport.width);
+              }
+            }}
+            onError={onError}
+          />
+        ) : (
+          <div className="stream-blank" aria-hidden="true" />
+        )}
+      </div>
+
+      <div className="stream-cards" style={{ width: 260 }}>
+        {(cards?.cards ?? []).map((card) => (
+          <ReviewCard key={`${card.kind}-${card.id}`} card={card}
+                      open={openCard === `${card.kind}-${card.id}`}
+                      onToggle={() => onOpenCard(
+                        openCard === `${card.kind}-${card.id}`
+                          ? null
+                          : `${card.kind}-${card.id}`)} />
+        ))}
+        {cards?.hidden > 0 && (
+          <span className="stream-more">외 {cards.hidden}건</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 질문 카드. 접힌 채로 서고, 누르면 답이 펼쳐진다.
+ *
+ * 답까지 늘 펼쳐 두면 한 쪽이 카드로 뒤덮여, 무엇이 몰렸는지 보려던 이 화면의
+ * 목적이 사라진다. 접힌 상태에서 읽히는 것은 **무엇을 물었나**뿐이고, 그것만으로
+ * "여기서 나도 막혔던가"를 판단할 수 있다.
+ */
+function ReviewCard({ card, open, onToggle }) {
+  const senior = card.kind === "senior";
+  return (
+    <div className={`review-card${senior ? " review-card-senior" : ""}`}>
+      <button type="button" className="review-card-head" onClick={onToggle}
+              aria-expanded={open}>
+        <span className="review-card-q">{card.content}</span>
+        <span className="review-card-who">
+          {senior ? `선배 · ${card.semester ?? "지난 학기"}` : "나"}
+        </span>
+      </button>
+      {open && (
+        <div className="review-card-body">
+          {card.answer
+            ? <p className="review-card-a">{card.answer}</p>
+            : <p className="muted">답변을 만들지 못했어요.</p>}
+          <AnswerSources source={card.source} sources={card.sources} />
+        </div>
+      )}
     </div>
   );
 }

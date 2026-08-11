@@ -189,6 +189,109 @@
 .canvas-title { font-weight: 600; }
 .canvas-error { padding: 0 16px; }
 
+/* ── 전 페이지 스트림 ──────────────────────────────────────
+   한 장씩 넘기던 것을 세로로 이어 놓는다. 쪽을 넘기지 않고 훑을 수 있어야
+   "어디에서 질문이 몰렸나"가 보이고, 그것이 이 화면이 하는 일이다. */
+.stream { display: flex; flex-direction: column; }
+.stream-row { display: flex; align-items: flex-start; gap: 24px; }
+.stream-num {
+  flex: none;
+  width: 44px;
+  text-align: right;
+  padding-top: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+/* 몇 건 있는지를 쪽 번호 옆에 둔다. 줌을 빼면 이 배지들이 난이도 지도가 된다. */
+.stream-count {
+  background: var(--evidence-bg);
+  color: var(--evidence-ink);
+  border: 1px solid var(--evidence-line);
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 15px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.stream-slide { flex: none; position: relative; }
+/* 아직 안 그린 쪽의 자리. 실제 슬라이드와 **같은 크기**여야 스크롤 길이가
+   처음부터 맞고, 그려질 때 아래 줄들이 밀리지 않는다. */
+.stream-blank {
+  width: 100%;
+  height: 100%;
+  background: var(--surface);
+  border-radius: 4px;
+  box-shadow: 0 2px 16px rgba(10, 10, 10, 0.06);
+}
+.stream-cards { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.stream-more { font-size: 12px; color: var(--ink-2); padding-left: 2px; }
+.stream-unplaced {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-left: 68px;   /* 쪽 번호 칸(44) + 간격(24) — 슬라이드와 왼쪽을 맞춘다 */
+}
+
+/* 질문 카드. 접힌 채로 서고 누르면 답이 펼쳐진다 — 답까지 늘 펼쳐 두면 한 쪽이
+   카드로 뒤덮여, 무엇이 몰렸는지 보려던 이 화면의 목적이 사라진다. */
+.review-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(10, 10, 10, 0.05);
+  /* 무대는 user-select:none인데 답변은 읽고 복사해야 한다. */
+  user-select: text;
+}
+/* 선배 카드는 **내 것이 아니다**가 형태로 읽혀야 한다. 점선 테두리와 눌린
+   표면을 함께 쓴다 — 색 하나로만 가르면 훑어보는 눈에는 같은 것으로 보인다. */
+.review-card-senior { border-style: dashed; background: #FCFCFE; }
+.review-card-head {
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.review-card-head:hover { background: var(--hover); border-radius: 8px; }
+.review-card-head:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.review-card-q {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.review-card-who { font-size: 10.5px; color: var(--muted); }
+.review-card-body {
+  padding: 0 10px 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 2px;
+  padding-top: 8px;
+}
+.review-card-a {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 /* 슬라이드와 메모는 world 안에서 절대배치된다. */
 .canvas-slide { position: absolute; left: 0; top: 0; cursor: crosshair; }
 .canvas-memo { position: absolute; }

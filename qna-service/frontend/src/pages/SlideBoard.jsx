@@ -64,7 +64,7 @@ export default function SlideBoard({ fileUrl, page, width, onReady, onError }) {
         setStatus("ready");
         onReady({
           items: textContent.items.filter((item) => item.str !== undefined),
-          // pdf.js viewport 객체를 통째로 넘기지 않는다. anchorText.js가 쓰는
+          // pdf.js viewport 객체를 통째로 넘기지 않는다. 받는 쪽이 쓰는
           // 네 값만 넘겨야 그쪽이 pdf.js를 몰라도 되고, 테스트에서 가짜를 만들 수 있다.
           viewport: {
             transform: viewport.transform,
