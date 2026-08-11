@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
+import CanvasPage from "./pages/CanvasPage";
 import ClassQnaPage from "./pages/ClassQnaPage";
 import EnrollPage from "./pages/EnrollPage";
 import HomePage from "./pages/HomePage";
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/enroll/timetable"
                element={<RequireAuth><TimetableScanPage /></RequireAuth>} />
         <Route path="/class/:id" element={<RequireAuth><ClassQnaPage /></RequireAuth>} />
+        <Route path="/class/:id/canvas" element={<RequireAuth><CanvasPage /></RequireAuth>} />
       </Routes>
     </AuthProvider>
   );
