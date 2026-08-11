@@ -35,6 +35,70 @@ KINDS = ("general", "followup", "trap", "visual")
 # 근거를 대야 마땅한 유형. trap만 예외다.
 GROUNDED_KINDS = ("general", "followup", "visual")
 
+# ── 충실도 심판 ──────────────────────────────────────────────
+#
+# 기존 지표 넷 중 어느 것도 답변이 부실한 것에 벌점을 주지 않는다. answer_accuracy는
+# 부분문자열 매칭이라 키워드 든 한 줄이 만점이다 — 짧을수록 유리한 잣대 위에서
+# 튜닝해 온 것이 답변이 한 줄로 나온 이유다.
+#
+# **점수를 매기게 하지 않는다.** "잘 썼는가"를 물으면 심판은 긴 답에 후해지고,
+# 그러면 "길게 쓰라고 시켰더니 심판이 길다고 칭찬한다"는 순환이 되어 지표가 뜻을
+# 잃는다. 문항별로 담겨야 할 요소를 미리 적어두고 **몇 개를 담았는지만** 센다.
+# 요소 목록 자체가 "자료에 있는 만큼"의 상한이 되므로, 길게만 쓴 답은 점수가 안 오른다.
+
+JUDGE_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "present": {
+            "type": "ARRAY",
+            "description": "요소 목록과 같은 순서로, 각 요소가 답변에 담겼는지",
+            "items": {"type": "BOOLEAN"},
+        },
+    },
+    "required": ["present"],
+}
+
+
+def build_judge_prompt(elements, answer):
+    """심판에게 보낼 프롬프트. 요소 목록과 답변만 싣는다.
+
+    자료 전문을 싣지 않는다. 심판이 할 일은 "답변에 이 요소가 있는가"이고,
+    "요소가 자료에 있는가"는 요소를 적을 때 사람이 이미 판단한 것이다.
+    """
+    listed = "\n".join(f"{i}. {text}" for i, text in enumerate(elements, start=1))
+    return (
+        "학생 답변에 아래 요소가 담겼는지 판단하세요.\n\n"
+        "- 길이·문체·친절함을 평가하지 마세요. 각 요소의 내용이 답변에 있는지만 봅니다.\n"
+        "- 표현이 달라도 뜻이 같으면 담긴 것으로 봅니다.\n"
+        "- 요소 목록과 같은 순서로 present 배열을 채웁니다.\n\n"
+        f"=== 요소 ===\n{listed}\n=== 끝 ===\n\n"
+        f"=== 학생 답변 ===\n{answer}\n=== 끝 ==="
+    )
+
+
+def judge_completeness(elements, answer, ask_judge):
+    """담긴 요소 수 / 전체 요소 수. 못 재면 None.
+
+    **심판 호출을 주입받는다.** run_suite가 ask를 주입받는 것과 같은 규율이다 —
+    이 모듈이 LLM을 직접 부르면 평가 테스트가 API 키 없이 못 돈다.
+
+    실패는 전부 None이다. 0.0으로 내면 '전부 놓쳤다'로 읽히고, 예외를 던지면
+    관측이 본 평가를 죽인다(_blank와 같은 원칙).
+    """
+    if not elements:
+        return None
+    try:
+        present = json.loads(ask_judge(build_judge_prompt(elements, answer or "")))["present"]
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("심판 호출·해석 실패 (%s) — 충실도를 재지 않는다.", exc)
+        return None
+    if not isinstance(present, list) or len(present) != len(elements):
+        # 짝을 못 맞춘 답으로 비율을 내면 그 숫자가 거짓이 된다.
+        logger.warning("심판이 요소 %d개에 %r을 답했다 — 충실도를 재지 않는다.",
+                       len(elements), present)
+        return None
+    return sum(1 for hit in present if hit) / len(elements)
+
 
 def _percentile(values, ratio):
     """nearest-rank. 문항이 30개 규모라 보간하면 없는 값을 지어내게 된다."""
