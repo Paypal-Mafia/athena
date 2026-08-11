@@ -124,19 +124,19 @@ function AthenaStatue() {
       aria-hidden="true"
     >
       {/* 방패(아이기스) — 몸 뒤에 깔린다 */}
-      <circle cx="196" cy="248" r="52" fill="rgba(161,98,7,.05)" />
+      <circle cx="196" cy="248" r="52" fill="rgba(79,70,229,.05)" />
       <circle cx="196" cy="248" r="38" opacity=".6" />
       <circle cx="196" cy="248" r="5" fill="var(--l-gold)" stroke="none" />
       {/* 창 — 왼손 위로, 촉은 잎 모양 */}
       <line x1="56" y1="70" x2="108" y2="342" />
-      <path d="M52 26 L64 50 L52 70 L40 50 Z" fill="rgba(161,98,7,.15)" />
+      <path d="M52 26 L64 50 L52 70 L40 50 Z" fill="rgba(79,70,229,.15)" />
       {/* 투구 볏(crest) */}
-      <path d="M120 54 C128 20 162 10 176 20 C158 28 144 42 140 60" fill="rgba(161,98,7,.1)" />
+      <path d="M120 54 C128 20 162 10 176 20 C158 28 144 42 140 60" fill="rgba(79,70,229,.1)" />
       {/* 투구와 얼굴 — 기하로 단순화 */}
       <path d="M114 58 L142 58 L144 76 L134 92 L120 92 L112 76 Z" />
       <line x1="119" y1="72" x2="137" y2="72" stroke="rgba(10,10,10,.35)" />
       {/* 어깨·가슴 */}
-      <path d="M94 108 C108 96 150 96 164 108 L168 148 L90 148 Z" fill="rgba(161,98,7,.06)" />
+      <path d="M94 108 C108 96 150 96 164 108 L168 148 L90 148 Z" fill="rgba(79,70,229,.06)" />
       {/* 창을 쥔 팔 */}
       <path d="M98 112 C90 136 86 156 88 178 L104 186" />
       {/* 방패에 얹은 팔 */}
@@ -144,17 +144,17 @@ function AthenaStatue() {
       {/* 드레이프 — A라인으로 흘러내리는 주름 */}
       <path
         d="M90 148 C86 220 78 320 62 520 L198 520 C188 420 182 300 168 148 Z"
-        fill="rgba(161,98,7,.05)"
+        fill="rgba(79,70,229,.05)"
       />
       <path d="M100 192 L160 192 M100 198 L160 198" opacity=".7" />
-      <path d="M112 206 C110 300 106 420 100 518" stroke="rgba(161,98,7,.45)" />
-      <path d="M130 206 C129 310 127 430 125 518" stroke="rgba(161,98,7,.45)" />
-      <path d="M148 206 C149 310 152 430 156 518" stroke="rgba(161,98,7,.45)" />
-      <path d="M86 240 C80 340 72 440 66 516" stroke="rgba(161,98,7,.3)" />
-      <path d="M172 240 C178 340 186 440 192 516" stroke="rgba(161,98,7,.3)" />
+      <path d="M112 206 C110 300 106 420 100 518" stroke="rgba(79,70,229,.45)" />
+      <path d="M130 206 C129 310 127 430 125 518" stroke="rgba(79,70,229,.45)" />
+      <path d="M148 206 C149 310 152 430 156 518" stroke="rgba(79,70,229,.45)" />
+      <path d="M86 240 C80 340 72 440 66 516" stroke="rgba(79,70,229,.3)" />
+      <path d="M172 240 C178 340 186 440 192 516" stroke="rgba(79,70,229,.3)" />
       {/* 대좌와 이오니아 기둥머리 — 사진의 금박 소용돌이(volute) */}
       <rect x="54" y="520" width="152" height="16" />
-      <rect x="66" y="536" width="128" height="12" fill="rgba(161,98,7,.08)" />
+      <rect x="66" y="536" width="128" height="12" fill="rgba(79,70,229,.08)" />
       <path
         d="M42 560 Q40 598 78 598 Q102 598 102 576 Q102 560 86 560 Q74 560 74 572 Q74 582 84 582"
         strokeWidth="2"
@@ -325,7 +325,7 @@ function DiagramAsk() {
         />
       ))}
       <path className="l-flow" d="M196 44 H236" stroke="var(--l-gold)" />
-      <rect x="200" y="58" width="88" height="52" stroke="var(--l-gold)" fill="rgba(161,98,7,.07)" />
+      <rect x="200" y="58" width="88" height="52" stroke="var(--l-gold)" fill="rgba(79,70,229,.07)" />
       <line x1="212" y1="76" x2="270" y2="76" stroke="var(--l-gold)" strokeWidth="4" opacity=".7" />
       <line x1="212" y1="90" x2="252" y2="90" stroke="var(--l-gold)" strokeWidth="4" opacity=".4" />
       <circle cx="196" cy="44" r="4" fill="var(--l-gold)" stroke="none" />
@@ -348,7 +348,7 @@ function DiagramVerify() {
       <path
         d="M150 44 L174 52 V74 C174 88 163 98 150 104 C137 98 126 88 126 74 V52 Z"
         stroke="var(--l-gold)"
-        fill="rgba(161,98,7,.07)"
+        fill="rgba(79,70,229,.07)"
       />
       <path d="M141 74 L148 81 L161 64" stroke="var(--l-gold)" strokeWidth="2" />
       <path className="l-flow" d="M174 72 H222" stroke="var(--l-gold)" />
@@ -381,7 +381,7 @@ function DiagramEvidence() {
       ))}
       <line x1="26" y1="70" x2="176" y2="70" stroke="var(--l-gold)" strokeWidth="9" opacity=".9" />
       <line x1="26" y1="88" x2="122" y2="88" stroke="var(--l-gold)" strokeWidth="9" opacity=".55" />
-      <rect x="210" y="40" width="80" height="22" stroke="var(--l-gold)" fill="rgba(161,98,7,.1)" />
+      <rect x="210" y="40" width="80" height="22" stroke="var(--l-gold)" fill="rgba(79,70,229,.1)" />
       <text x="219" y="55" fill="var(--l-gold)" fontSize="9.5" fontFamily="var(--l-mono)" letterSpacing="1">
         VERIFIED
       </text>
