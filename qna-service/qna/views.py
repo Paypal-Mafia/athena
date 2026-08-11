@@ -73,15 +73,21 @@ class ClassQuestionsView(APIView):
         # 어느 작업인지 읽는다. 근거 하이라이트는 계속 page_map() 기준이다.
         pages = material.layout_map() if material else None
         verify_pages = material.page_map() if material else None
+        # 이번 주차에서 실패했을 때만 쓰인다. 목록을 넘기는 비용은 쿼리 하나다.
+        cross_materials = list(
+            ClassMaterial.objects.filter(owner=request.user, class_offering=offering)
+            .exclude(week=question.week))
 
         # 답변 생성이 실패해도 질문은 이미 저장됐다. Answer만 안 생긴다.
         draft = generate_answer(offering, question.content, question.week, pages,
                                 history, verify_pages=verify_pages,
-                                anchor=question.anchor)
+                                anchor=question.anchor,
+                                cross_materials=cross_materials)
         if draft:
             Answer.objects.create(
                 question=question,
                 content=draft["content"],
+                evidence_week=draft["evidence_week"],
                 evidence_page=draft["evidence_page"],
                 evidence_quote=draft["evidence_quote"],
                 source=draft["source"],

@@ -66,8 +66,12 @@ class TestJsonSchema:
         from qna.services.answer import RESPONSE_SCHEMA
 
         converted = mercury.to_json_schema(RESPONSE_SCHEMA)
-        assert set(converted["properties"]) == {"answer", "evidence_page", "evidence_quote"}
+        # evidence_week는 크로스위크 재질문에서만 쓰인다(RESPONSE_SCHEMA 주석 참조).
+        # required에는 없지만 properties에는 있어야 모델이 그 값을 낼 수 있다.
+        assert set(converted["properties"]) == {
+            "answer", "evidence_page", "evidence_quote", "evidence_week"}
         assert converted["properties"]["evidence_page"]["type"] == "integer"
+        assert "evidence_week" not in converted["required"]
 
 
 class TestCall:

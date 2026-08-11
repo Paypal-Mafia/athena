@@ -18,6 +18,7 @@ import logging
 import os
 
 from qna.services.material import locate_evidence
+from qna.services.retrieval import search_pages
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,11 @@ SOURCE_WEB = "web"
 # 이력이 쌓이는 만큼 응답이 느려지고 비용이 는다.
 MAX_HISTORY_TURNS = 6
 
+# 다른 주차에서 실어 오는 페이지 수. 이 칸은 이미 실패한 뒤의 재시도라 지연이
+# 사용자 대기 시간에 그대로 더해진다 — 넓게 긁을수록 느려진다. 3에서 시작해
+# 실측으로 조정한다.
+CROSS_WEEK_PAGES = 3
+
 # 답변·근거를 한 번에 받는다. 근거가 없으면 page 0 / quote 빈 문자열로 온다.
 RESPONSE_SCHEMA = {
     "type": "OBJECT",
@@ -41,6 +47,14 @@ RESPONSE_SCHEMA = {
         "evidence_quote": {
             "type": "STRING",
             "description": "자료에서 연속으로 이어진 한 구간을 그대로 복사한 60자 이내 문장",
+        },
+        # required에 넣지 않는다. 평소 경로(이번 주차 자료)는 주차를 물을 이유가
+        # 없는데, 필수로 만들면 매 요청마다 모델이 무의미한 값을 채워야 하고
+        # 그 값이 틀렸을 때 잡아낼 방법이 없다. 크로스위크 층이 실렸을 때만
+        # 프롬프트가 이 필드를 적으라고 지시한다(_cross_week_layer).
+        "evidence_week": {
+            "type": "INTEGER",
+            "description": "근거가 있는 주차 번호. 이번 주차 자료에서 찾았으면 0",
         },
     },
     "required": ["answer", "evidence_page", "evidence_quote"],
@@ -140,14 +154,47 @@ def _anchor_layer(anchor):
             f"=== 가리킨 곳 ({where}) ===\n{text}\n=== 끝 ===\n\n")
 
 
+def _anchor_text(anchor):
+    """검색어에 보탤 앵커 텍스트. 가리킨 자리가 곧 무엇을 찾는지의 단서다."""
+    if not isinstance(anchor, dict):
+        return ""
+    return (anchor.get("text") or "").strip()
+
+
+def _cross_week_layer(hits):
+    """다른 주차에서 찾아온 페이지들. week 층과 달리 **캐시 대상이 아니다.**
+
+    이 층은 이번 주차에서 실패했을 때만 만들어진다. 평소 경로에 끌어들이면
+    프롬프트 캐시 접두사가 질문마다 달라져 이 설계의 전제가 무너진다.
+    """
+    if not hits:
+        return ""
+    body = "\n\n".join(f"[{hit['week']}주차 p.{hit['page']}]\n{hit['text']}"
+                       for hit in hits)
+    return ("이번 주차 자료에서는 근거를 찾지 못했습니다. 아래는 같은 수업의 다른 "
+            "주차 자료에서 찾은 부분입니다. 여기에 근거가 있으면 그것으로 답하고 "
+            "evidence_week에 그 주차 번호를, evidence_page에 그 쪽수를 적으세요. "
+            "여기에도 없으면 모른다고 답하세요.\n\n"
+            f"=== 다른 주차 자료 ===\n{body}\n=== 끝 ===\n\n")
+
+
 def prompt_layers(class_offering, question_text, week, pages=None, history=None,
-                  anchor=None):
-    """[(계층 이름, 텍스트)] — 변경 주기가 느린 것부터."""
+                  anchor=None, cross=None):
+    """[(계층 이름, 텍스트)] — 변경 주기가 느린 것부터.
+
+    cross는 크로스위크 재질문에서만 채워지는 층이다(retrieval.search_pages의
+    hits). 문자열을 나중에 잘라 끼우면(rpartition 등) 질문 텍스트에 우연히
+    같은 구분자가 있을 때 잘못된 자리에 끼어든다 — 그래서 진짜 계층으로
+    prompt_layers 순서에 넣는다. anchor 바로 뒤, history 앞이다: week 층처럼
+    "이번 요청에서만 유효한 참고 자료"라는 성격이 anchor와 같고, history/question
+    보다는 앞에 있어야 모델이 지금 질문을 향한 근거로 읽는다.
+    """
     return [
         ("global", _GLOBAL_LAYER),
         ("class", _class_layer(class_offering)),
         ("week", _week_layer(week, pages)),
         ("anchor", _anchor_layer(anchor)),
+        ("cross", _cross_week_layer(cross or [])),
         ("history", _history_block(history)),
         ("question", f"질문: {question_text}"),
     ]
@@ -164,10 +211,10 @@ def cacheable_prefix(class_offering, week, pages=None):
 
 
 def build_prompt(class_offering, question_text, week, pages=None, history=None,
-                 anchor=None):
+                 anchor=None, cross=None):
     return "".join(text for _, text in
                    prompt_layers(class_offering, question_text, week, pages, history,
-                                 anchor))
+                                 anchor, cross))
 
 
 def build_contents(class_offering, question_text, week, pages=None, history=None, pdf=None):
@@ -414,6 +461,34 @@ def _accept(draft, verify_pages):
     return bool(locate_evidence(verify_pages.get(page, ""), quote))
 
 
+def _accept_cross(draft, hits, materials):
+    """다른 주차 답을 그대로 내보내도 되는가.
+
+    이번 주차 판정(_accept)과 규칙이 다르다. 저기서는 "근거를 주장하지 않았으면
+    통과"지만, 여기서는 **근거가 없으면 실패다** — 이 칸에 온 이유가 근거를 찾기
+    위해서인데 근거 없는 답을 받으면 웹 검색으로 갈 기회를 날린다.
+
+    검증은 page_map()으로 한다. hits가 들고 있는 text는 layout 판이라 프롬프트에
+    싣기에는 맞지만(표가 표로 남는다) 근거를 되찾는 기준으로는 못 쓴다 — 다단
+    슬라이드에서 왼쪽·오른쪽 단이 같은 줄에 섞여 문장이 끊기고, 실측에서 성립률이
+    100%에서 68%로 떨어졌다(material.py의 EXTRACTORS 주석). pages와 verify_pages를
+    나눠 쓰는 규율이 여기서도 그대로다.
+    """
+    if not draft:
+        return False
+    quote = (draft.get("evidence_quote") or "").strip()
+    week, page = draft.get("evidence_week"), draft.get("evidence_page")
+    if not quote or not week or not page:
+        return False
+    if not any(hit["week"] == week and hit["page"] == page for hit in hits):
+        # 실어 보내지 않은 페이지를 가리켰다 — 지어낸 것이다.
+        return False
+    material = next((m for m in (materials or []) if m.week == week), None)
+    if material is None:
+        return False
+    return bool(locate_evidence(material.page_map().get(page, ""), quote))
+
+
 def cascade(models, attempt, verify_pages):
     """(채택한 답, 실제로 부른 모델 목록).
 
@@ -432,9 +507,19 @@ def cascade(models, attempt, verify_pages):
     return last, used
 
 
-def _ask_once(class_offering, question_text, week, pages, history, model, anchor=None):
-    """모델 한 번 호출해 초안을 만든다. 실패하면 None."""
-    prompt = build_prompt(class_offering, question_text, week, pages, history, anchor)
+def _ask_once(class_offering, question_text, week, pages, history, model, anchor=None,
+              cross_hits=None):
+    """모델 한 번 호출해 초안을 만든다. 실패하면 None.
+
+    cross_hits는 크로스위크 재질문에서만 채워진다(retrieval.search_pages의
+    결과). prompt_layers가 진짜 계층(cross)으로 끼워 넣는다 — 예전에는
+    rpartition("질문: ")으로 프롬프트 문자열을 잘라 끼웠는데, 질문 텍스트에
+    우연히 "질문: "이 들어 있으면(예: "질문: 이거 뭐야") 마지막 출현이 질문
+    안쪽이라 블록이 질문 한복판에 박혔다. 문자열 수술 대신 build_prompt에
+    넘긴다.
+    """
+    prompt = build_prompt(class_offering, question_text, week, pages, history, anchor,
+                          cross_hits)
     try:
         raw = _call_model(prompt, model)
     except Exception:
@@ -455,12 +540,15 @@ def _ask_once(class_offering, question_text, week, pages, history, model, anchor
         return None
     return {"content": content,
             "evidence_page": data.get("evidence_page") or 0,
-            "evidence_quote": str(data.get("evidence_quote") or "").strip()}
+            "evidence_quote": str(data.get("evidence_quote") or "").strip(),
+            "evidence_week": data.get("evidence_week") or None}
 
 
 def generate_answer(class_offering, question_text, week, pages=None, history=None,
-                    verify_pages=None, allow_web=True, anchor=None):
-    """{"content", "evidence_page", "evidence_quote", "source", "web_sources"} 또는 None.
+                    verify_pages=None, allow_web=True, anchor=None,
+                    cross_materials=None):
+    """{"content", "evidence_week", "evidence_page", "evidence_quote", "source",
+    "web_sources"} 또는 None.
 
     pages는 프롬프트에 실을 텍스트(열 배치 판), verify_pages는 근거를 되찾을
     기준 텍스트다. 둘이 다른 이유는 material.py 참조.
@@ -471,6 +559,10 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     QNA_FAST_MODEL이 지정돼 있으면 그 모델로 먼저 묻고, 인용문이 원문에서
     되찾아지지 않을 때만 기본 모델로 되묻는다. 지정하지 않으면 지금까지처럼
     한 번만 부른다.
+
+    자료에서 근거를 못 찾으면 **먼저 다른 주차를 뒤지고**(cross_materials), 그
+    다음에 인터넷 검색으로 넘어간다. 순서가 바뀌면 자료에 있는 답을 웹에서
+    가져오게 되는데, 시험은 교수 자료에서 나온다.
 
     자료에서 근거를 못 찾았으면 인터넷 검색으로 다시 묻는다(2단계). allow_web을
     끄면 그 단계를 건너뛴다 — **품질 평가는 반드시 꺼야 한다.** 함정 문항이
@@ -505,6 +597,25 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     if not pages or page not in pages:
         page, quote = None, ""
 
+    evidence_week = None
+
+    # 이번 주차에서 실패했다. 다른 주차를 뒤진다 — **여기서만** 돈다.
+    if not page and cross_materials:
+        hits = search_pages(cross_materials, f"{question_text}\n{_anchor_text(anchor)}",
+                            k=CROSS_WEEK_PAGES, exclude_week=week)
+        if hits:
+            cross = _ask_once(class_offering, question_text, week, pages, history,
+                              cascade_models()[-1], anchor, hits)
+            accepted = _accept_cross(cross, hits, cross_materials)
+            if accepted:
+                logger.info("다른 주차에서 근거를 찾았다: %s주차 p.%s",
+                            cross["evidence_week"], cross["evidence_page"])
+                return {"content": cross["content"],
+                        "evidence_week": cross["evidence_week"],
+                        "evidence_page": cross["evidence_page"],
+                        "evidence_quote": cross["evidence_quote"],
+                        "source": SOURCE_MATERIAL, "web_sources": []}
+
     # 자료에서 근거를 못 찾았다 — 여기가 지금까지 "모르겠습니다"로 끝났던 자리다.
     from qna.services import websearch
 
@@ -513,9 +624,11 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
         if web:
             # 자료에서 온 답이 아니므로 자료 근거는 붙이지 않는다. 붙이면 화면이
             # 웹에서 온 문장을 자료 몇 쪽이라고 가리킨다 — 거짓말이 된다.
-            return {"content": web["content"], "evidence_page": None,
+            return {"content": web["content"], "evidence_week": None,
+                    "evidence_page": None,
                     "evidence_quote": "", "source": SOURCE_WEB,
                     "web_sources": web["sources"]}
 
-    return {"content": draft["content"], "evidence_page": page, "evidence_quote": quote,
+    return {"content": draft["content"], "evidence_week": evidence_week,
+            "evidence_page": page, "evidence_quote": quote,
             "source": SOURCE_MATERIAL, "web_sources": []}
