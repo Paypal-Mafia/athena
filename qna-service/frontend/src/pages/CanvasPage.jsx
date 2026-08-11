@@ -92,7 +92,7 @@ export default function CanvasPage() {
     return () => { ignore = true; };
   }, [id, week]);
 
-  const { byPage, unplaced } = useMemo(
+  const { byPage, unplaced, unplacedSeniors } = useMemo(
     () => groupQuestionsByPage({ mine, seniors, week }), [mine, seniors, week]);
 
   const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
@@ -150,7 +150,6 @@ export default function CanvasPage() {
 
         <DragScroll boxRef={scrollRef} className="review-scroll">
           {pageCount > 0 && material?.has_file ? (
-            <>
               <div ref={gridRef} className="review-grid"
                    style={{ gridTemplateColumns: `repeat(${size.columns}, minmax(0, 1fr))` }}>
                 {pages.map((number) => (
@@ -179,23 +178,6 @@ export default function CanvasPage() {
                   />
                 )}
               </div>
-
-              {unplaced.length > 0 && (
-                <section className="review-unplaced">
-                  <span className="overline">자리를 못 찾은 질문 {unplaced.length}건</span>
-                  {/* 근거가 없거나 다른 주차를 근거로 답한 내 질문들이다. 버리면
-                      물어본 적 있는 질문이 사라져 자기가 안 물어봤다고 믿는다. */}
-                  <ul className="list">
-                    {unplaced.map((question) => (
-                      <li key={question.id} className="list-item">
-                        <p className="q">{question.content}</p>
-                        {question.answer && <p className="caption">{question.answer}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </>
           ) : (
             <div className="canvas-empty card card-pad">
               <p>{week}주차 강의자료가 아직 없어요.</p>
@@ -207,6 +189,59 @@ export default function CanvasPage() {
               </Link>
             </div>
           )}
+            {unplaced.length > 0 && (
+              <section className="review-unplaced">
+                <span className="overline">자리를 못 찾은 질문 {unplaced.length}건</span>
+                {/* 근거가 없거나 다른 주차를 근거로 답한 내 질문들이다. 버리면
+                    물어본 적 있는 질문이 사라져 자기가 안 물어봤다고 믿는다. */}
+                <ul className="list">
+                  {unplaced.map((question) => (
+                    <li key={question.id} className="list-item">
+                      <p className="q">{question.content}</p>
+                      {question.answer && <p className="caption">{question.answer}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* 선배가 물었지만 이 자료의 어느 쪽인지 못 찾은 것들.
+                버리지 않는다 — 막아야 하는 것은 "다른 PDF의 쪽 번호를 내
+                슬라이드에 붙이는 일"이고, 쪽 없이 목록으로 두는 것은 그 실패가
+                아니다. 아무 쪽도 주장하지 않는다.
+
+                대신 **모른다는 사실을 적는다.** 적지 않으면 학생은 이것을
+                "이 자료 어딘가"로 읽고, 그것이 곧 우리가 막으려던 오해다.
+                이 목록은 복습 화면에만 있다: 수업 화면에 같은 것을 두면 그게
+                폐기한 주차 토글이다. */}
+            {unplacedSeniors.length > 0 && (
+              <section className="review-unplaced review-unplaced-senior">
+                <span className="overline">
+                  선배 질문 {unplacedSeniors.length}건 · 자료의 어느 쪽인지 못 찾았어요
+                </span>
+                <p className="caption">
+                  선배와 지금 자료가 다른 판일 수 있어요. 쪽을 짐작해 붙이지 않고
+                  목록으로만 둡니다.
+                </p>
+                <div className="review-detail-cards">
+                  {unplacedSeniors.map((question) => (
+                    <article key={question.id} className="review-card review-card-senior">
+                      <div className="review-card-head">
+                        <span className="review-card-q">{question.content}</span>
+                        <span className="review-card-who">
+                          선배 · {question.semester ?? "지난 학기"}
+                        </span>
+                      </div>
+                      {question.answer && (
+                        <div className="review-card-body">
+                          <p className="review-card-a">{question.answer}</p>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
         </DragScroll>
       </div>
     </div>

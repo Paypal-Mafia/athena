@@ -33,16 +33,25 @@ function belongsToWeek(question, week) {
   return at === undefined || at === null || at === week;
 }
 
-/** { byPage: {쪽: {cards, hidden}}, unplaced: [...] }
+/** { byPage: {쪽: {cards, hidden}}, unplaced: [...], unplacedSeniors: [...] }
  *
- * unplaced는 자리를 못 찾은 **내** 질문이다. 화면 아래에 따로 모은다 — 버리면
- * 물어본 적 있는 질문이 복습 화면에서 사라져, 학생은 자기가 안 물어봤다고 믿는다.
- * 선배 질문은 자리를 못 찾으면 여기 오지 않고 그냥 빠진다: 남의 질문을 자리
- * 없이 보여줘야 할 이유가 없고, 그 목록은 예전 주차 토글로 되돌아가는 길이다.
+ * unplaced는 자리를 못 찾은 **내** 질문이다. 버리면 물어본 적 있는 질문이 복습
+ * 화면에서 사라져, 학생은 자기가 안 물어봤다고 믿는다.
+ *
+ * unplacedSeniors는 자리를 못 찾은 **선배** 질문이다. 이것도 버리지 않는다.
+ * 막아야 하는 것은 "다른 PDF의 쪽 번호를 내 슬라이드에 붙이는 일"이고, 쪽 없이
+ * 목록으로 두는 것은 그 실패가 아니다 — 아무 쪽도 주장하지 않기 때문이다.
+ * 다만 **어느 쪽인지 모른다는 사실이 화면에 적혀야** 한다. 부르는 쪽이 그걸
+ * 책임진다.
+ *
+ * 이 목록을 쓰는 곳은 복습 화면뿐이다. 훑는 화면이라 자리 없는 목록도 뜻이
+ * 있지만, 수업 화면에 같은 목록을 두면 그것이 곧 폐기한 주차 토글이다 —
+ * 12쪽에서 막힌 학생에게 아무 관계 없는 목록을 들이미는 그 실패로 돌아간다.
  */
 export function groupQuestionsByPage({ mine = [], seniors = [], week }) {
   const byPage = {};
   const unplaced = [];
+  const unplacedSeniors = [];
 
   const push = (page, card) => {
     if (!byPage[page]) byPage[page] = { cards: [], hidden: 0 };
@@ -59,8 +68,11 @@ export function groupQuestionsByPage({ mine = [], seniors = [], week }) {
   for (const question of seniors) {
     // 선배 질문에는 anchor를 쓰지 않는다 — 있어도 그것은 선배 자료의 좌표다.
     const page = question.evidence?.page ?? null;
-    if (!page || !belongsToWeek(question, week)) continue;
-    push(page, { ...question, kind: "senior" });
+    if (page && belongsToWeek(question, week)) {
+      push(page, { ...question, kind: "senior" });
+    } else {
+      unplacedSeniors.push({ ...question, kind: "senior" });
+    }
   }
 
   // 내 질문이 먼저다. 복습하러 온 사람이 먼저 볼 것은 자기가 막혔던 자리다.
@@ -74,5 +86,5 @@ export function groupQuestionsByPage({ mine = [], seniors = [], week }) {
     };
   }
 
-  return { byPage, unplaced };
+  return { byPage, unplaced, unplacedSeniors };
 }
