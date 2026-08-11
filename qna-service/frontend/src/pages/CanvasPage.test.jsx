@@ -221,15 +221,40 @@ describe("복습 화면", () => {
     expect(screen.getByText("근거 없는 질문")).toBeInTheDocument();
   });
 
-  it("자리를 못 찾은 선배 질문은 세우지 않는다", async () => {
+  it("자리를 못 찾은 선배 질문은 어느 쪽에도 붙이지 않는다", async () => {
     // 쪽 번호로 물러나면 다른 PDF의 번호를 내 슬라이드에 붙이게 된다
     stubGridWidth(1000);
     mockBackend({ seniors: [{ ...SENIOR_QUESTION, evidence: null }] });
     renderPage();
-    await waitFor(() => screen.getByTestId("slide-1"));
 
+    await waitFor(() =>
+      expect(screen.getByText(/어느 쪽인지 못 찾았어요/)).toBeInTheDocument());
+    // 어느 칸에도 건수 배지가 붙지 않는다
     expect(screen.queryByText("1건")).toBeNull();
-    expect(screen.queryByText(/자리를 못 찾은/)).toBeNull();
+  });
+
+  it("자리를 못 찾았어도 선배 질문을 버리지는 않는다", async () => {
+    // 막아야 하는 것은 "다른 PDF의 쪽 번호를 내 슬라이드에 붙이는 일"이고,
+    // 쪽 없이 목록으로 두는 것은 그 실패가 아니다 — 아무 쪽도 주장하지 않는다.
+    stubGridWidth(1000);
+    mockBackend({ seniors: [{ ...SENIOR_QUESTION, evidence: null }] });
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText("랜덤 피벗이면 최악이 사라지나요?")).toBeInTheDocument());
+    // 모른다는 사실이 적혀 있어야 한다 — 안 적으면 "이 자료 어딘가"로 읽는다
+    expect(screen.getByText(/쪽을 짐작해 붙이지 않고/)).toBeInTheDocument();
+  });
+
+  it("자료가 없어도 선배 질문은 보여준다", async () => {
+    // 자료를 아직 안 올린 상태가 정확히 이 경우다. 격자가 없다고 선배 기록까지
+    // 사라지면, 학생은 선배가 아무 질문도 안 했다고 읽는다.
+    mockBackend({ material: null, seniors: [{ ...SENIOR_QUESTION, evidence: null }] });
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByText("랜덤 피벗이면 최악이 사라지나요?")).toBeInTheDocument());
+    expect(screen.getByText(/강의자료가 아직 없어요/)).toBeInTheDocument();
   });
 
   // ── 끌어서 굴리기 ─────────────────────────────────────────

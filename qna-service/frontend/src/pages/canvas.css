@@ -204,3 +204,11 @@
   .review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .review-scroll { padding: 10px; }
 }
+
+/* 자리를 못 찾은 선배 질문. 쪽을 짐작해 붙이지 않고 목록으로만 둔다 —
+   막아야 하는 것은 다른 PDF의 쪽 번호를 내 슬라이드에 붙이는 일이고, 쪽 없이
+   두는 것은 그 실패가 아니다. 대신 **모른다는 사실이 적혀 있어야** 한다:
+   안 적으면 학생은 이것을 "이 자료 어딘가"로 읽고, 그게 막으려던 오해다.
+   점선 테두리로 "확정되지 않았다"를 형태로도 말한다. */
+.review-unplaced-senior { border-style: dashed; }
+.review-unplaced-senior .caption { display: block; margin: 4px 0 10px; }
