@@ -39,16 +39,28 @@ export default function HomePage() {
           <div className="card">
             <ul className="list">
               {classes.map((offering) => (
-                <li key={offering.id} className="list-item">
-                  <Link to={`/class/${offering.id}`} state={{ offering }}>
-                    <div className="row between">
-                      <span>{offering.name}</span>
-                      <span className="chip">{offering.dept}</span>
-                    </div>
-                    <div className="caption">
-                      {offering.section}분반 · {offering.professor} · {offering.schedule}
-                    </div>
-                  </Link>
+                <li key={offering.id} className="list-item class-row">
+                  <div className="row between">
+                    <span className="class-name">{offering.name}</span>
+                    <span className="chip">{offering.dept}</span>
+                  </div>
+                  <div className="caption">
+                    {offering.section}분반 · {offering.professor} · {offering.schedule}
+                  </div>
+                  {/* 한 수업으로 들어가는 문이 둘이다. 수업 중에는 묻고, 수업이
+                      끝나면 되짚는다 — 화면이 하는 일이 달라서 문도 다르다.
+                      자동으로 골라주지 않는다: 시간표가 빈 강좌가 5% 있고,
+                      판정이 틀리면 원하지 않은 화면에 떨어진다. 배지로 알려만
+                      주고 고르는 것은 학생이 한다. */}
+                  <div className="class-actions">
+                    {offering.in_session && (
+                      <span className="chip chip-now">지금 수업 중</span>
+                    )}
+                    <Link to={`/class/${offering.id}`} state={{ offering }}
+                          className="btn btn-sm">질문하기</Link>
+                    <Link to={`/class/${offering.id}/canvas`} state={{ offering }}
+                          className="btn btn-sm">복습하기</Link>
+                  </div>
                 </li>
               ))}
             </ul>

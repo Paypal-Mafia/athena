@@ -334,9 +334,18 @@ describe("CanvasPage", () => {
     const { container } = renderPage();
     await screen.findByTestId("slide");
     const world = container.querySelector(".canvas-world");
+    // fit은 슬라이드의 **실제 높이**가 onReady로 온 뒤에야 최종값이 된다.
+    // scale(1)만 보고 붙잡으면 중간값(y=24px)을 정답으로 삼는데, 그 뒤 높이가
+    // 도착하며 값이 y=66.5px로 정착한다 — 되돌리기가 멀쩡한데도 어긋나 보인다.
+    // 값이 한 번 더 같을 때까지 기다려 정착을 확인한다.
+    let last = null;
     const fitted = await waitFor(() => {
-      expect(world.style.transform).toContain("scale(1)");
-      return world.style.transform;
+      const now = world.style.transform;
+      const prev = last;
+      last = now;
+      expect(now).toContain("scale(1)");
+      expect(now).toBe(prev);
+      return now;
     });
 
     fireEvent.wheel(container.querySelector(".canvas-stage"), { deltaY: -300 });
