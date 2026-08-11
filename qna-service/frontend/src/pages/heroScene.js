@@ -20,9 +20,8 @@ import {
   WebGLRenderer,
 } from "three";
 
-// landing.css --l-gold(#A16207, 앱의 --evidence-line)와 같은 값 — 색은 하나다.
-// 라이트 지면 위 금속은 밝은 금보다 브론즈가 형태를 지킨다.
-const GOLD = 0xa16207;
+// landing.css --l-gold(#4F46E5, 앱 프라이머리 계열)와 같은 값 — 색은 하나다.
+const GOLD = 0x4f46e5;
 
 export function mountHeroScene(el) {
   let renderer;
