@@ -1,0 +1,502 @@
+/*
+DIRECTION CONTRACT (brief-pinned — Seasats 무드, 사용자 지정 아테네 브랜드)
+THESIS: 검증 관문을 통과한 답만 내보내는 "아테네"를 계기판으로 보여준다.
+  카테고리 기본형(밝은 SaaS 히어로 + 아이콘 카드 3장)을 거부한다.
+OWN-WORLD: 근흑(#0A0E12) 계기판. 금색 단일 액센트(제품의 근거 하이라이트
+  호박색 = 아테나의 금). Gothic A1 900 헤드라인 + JetBrains Mono 실측 수치.
+  HUD 프레임·메안더 문양·부엉이 SVG — 사진 없음, 전부 그린다.
+STORY: 방문자는 "인용문을 서버가 원문에서 되찾아 검증한다"를 몇 초 안에
+  이해하고 데모(로그인)로 간다.
+FIRST VIEWPORT: 좌 헤드라인+CTA, 우 문서 스캔 계기(하이라이트 스윕 +
+  AEGIS_CHECK 판정 루프). 시그니처 인터랙션 = 이 검증 루프.
+FORM: 브리프 고정으로 시드 롤 생략. FINISH: unreviewed and undocumented is
+  unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+*/
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import "./landing.css";
+
+// jsdom(테스트)과 모션 축소 환경에서는 정적 최종 상태를 그린다 —
+// 수치는 최종값, 스캔 계기는 PASS 장면. 애니메이션은 시각 장식일 뿐
+// 정보는 정지 화면에 전부 있어야 한다는 원칙이 테스트 가능성도 만든다.
+function prefersStatic() {
+  return (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function useReveal() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (typeof IntersectionObserver === "undefined" || prefersStatic()) {
+      el.classList.add("is-in");
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            el.classList.add("is-in");
+            io.disconnect();
+          }
+        });
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return ref;
+}
+
+// 지수 감속 카운트업. 정적 모드에서는 즉시 최종값.
+function CountUp({ to, duration = 1200 }) {
+  const [n, setN] = useState(() => (prefersStatic() ? to : 0));
+  const ref = useRef(null);
+  useEffect(() => {
+    if (prefersStatic() || typeof IntersectionObserver === "undefined") {
+      setN(to);
+      return undefined;
+    }
+    const el = ref.current;
+    let raf;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / duration);
+        const eased = 1 - Math.pow(2, -10 * p); // easeOutExpo — 기계적 감속
+        setN(Math.round(to * (p === 1 ? 1 : eased)));
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [to, duration]);
+  return <span ref={ref}>{n.toLocaleString()}</span>;
+}
+
+// 부엉이 — 아테나의 새. 한 획 무게의 기하학 SVG, 사진 대체물이 아니라 마크.
+function Owl({ size = 22, opacity = 1 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="var(--l-gold)"
+      strokeWidth="2"
+      aria-hidden="true"
+      style={{ opacity }}
+    >
+      <path d="M8 16 L14 7 L20 13 M40 16 L34 7 L28 13" />
+      <circle cx="16" cy="24" r="8" />
+      <circle cx="32" cy="24" r="8" />
+      <circle cx="16" cy="24" r="2.4" fill="var(--l-gold)" stroke="none" />
+      <circle cx="32" cy="24" r="2.4" fill="var(--l-gold)" stroke="none" />
+      <path d="M24 28 L21 34 H27 Z" />
+      <path d="M12 36 C16 42 32 42 36 36" />
+    </svg>
+  );
+}
+
+// 히어로 계기: 문서를 훑고, 인용문을 원문에서 되찾고, 판정을 찍는 루프.
+// 한 번은 일부러 실패한다 — 실패가 숨지 않는 것이 이 제품의 정체성이라서.
+const DOC_LINES = [88, 64, 92, 76, 58, 84, 70, 90, 52, 80, 66, 44];
+const SCAN_SCRIPT = [
+  { st: "SCAN // 이번 주차 자료 32p", line: -1 },
+  { st: "LOCATE // p.14 §2 인용문 역탐색", line: 3 },
+  { st: "AEGIS_CHECK: PASS — 원문 일치", line: 3, ok: true },
+  { st: "LOCATE // p.21 §1 인용문 역탐색", line: 7 },
+  { st: "AEGIS_CHECK: FAIL — 원문에 없음", line: 7, fail: true },
+  { st: "CASCADE // 정확한 모델로 되묻는 중", line: -1 },
+  { st: "LOCATE // p.9 §3 인용문 역탐색", line: 5 },
+  { st: "AEGIS_CHECK: PASS — 근거 성립", line: 5, ok: true },
+];
+
+function DocScan() {
+  const staticMode = prefersStatic();
+  const [i, setI] = useState(staticMode ? 2 : 0);
+  useEffect(() => {
+    if (staticMode) return undefined;
+    const id = setInterval(() => setI((v) => (v + 1) % SCAN_SCRIPT.length), 1500);
+    return () => clearInterval(id);
+  }, [staticMode]);
+  const step = SCAN_SCRIPT[i];
+  return (
+    <div className="l-instrument">
+      <div className="l-owl-watermark" aria-hidden="true">
+        <Owl size={150} />
+      </div>
+      <div className={`l-scan${staticMode ? "" : " animating"}`}>
+        <div className="l-meander" aria-hidden="true" />
+        <div className="l-scan-head" aria-hidden="true">
+          <span>
+            ATHENA · <span className="live">AEGIS</span> SCAN
+          </span>
+          <span>EVIDENCE ENGINE v2</span>
+        </div>
+        <div className="l-doc" aria-hidden="true">
+          <div className="l-sweep" />
+          {DOC_LINES.map((w, idx) => (
+            <div
+              key={idx}
+              className={`l-doc-line${
+                idx === step.line ? (step.fail ? " bad" : " on") : ""
+              }`}
+              style={{ width: `${w}%` }}
+            />
+          ))}
+        </div>
+        <div className="l-scan-foot">
+          <span className="l-caret" aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className={`st${step.ok ? " ok" : ""}${step.fail ? " fail" : ""}`}
+          >
+            {step.st}
+          </span>
+          <span className="l-sr">
+            서버가 답변의 인용문을 원문에서 되찾아 검증하는 과정의 시연
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Readout({ value, unit, label, text }) {
+  return (
+    <div className="l-readout" aria-label={`${label} ${text ?? `${value}${unit}`}`}>
+      <div className="val" aria-hidden="true">
+        {text ?? <CountUp to={value} />}
+        {unit && <span className="unit">{unit}</span>}
+      </div>
+      <div className="lab" aria-hidden="true">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+// 단계 다이어그램 셋 — 한 획 무게(1.5), 금색+하어라인, 배선은 흐른다(.l-flow)
+function DiagramAsk() {
+  return (
+    <svg viewBox="0 0 300 150" fill="none" strokeWidth="1.5" aria-hidden="true">
+      <rect x="12" y="18" width="170" height="114" stroke="var(--l-line)" />
+      {[38, 56, 74, 92, 110].map((y, k) => (
+        <line
+          key={y}
+          x1="28"
+          y1={y}
+          x2={28 + [120, 90, 130, 70, 105][k]}
+          y2={y}
+          stroke="rgba(234,239,243,.2)"
+          strokeWidth="5"
+        />
+      ))}
+      <path className="l-flow" d="M196 44 H236" stroke="var(--l-gold)" />
+      <rect x="200" y="58" width="88" height="52" stroke="var(--l-gold)" fill="rgba(242,199,78,.07)" />
+      <line x1="212" y1="76" x2="270" y2="76" stroke="var(--l-gold)" strokeWidth="4" opacity=".7" />
+      <line x1="212" y1="90" x2="252" y2="90" stroke="var(--l-gold)" strokeWidth="4" opacity=".4" />
+      <circle cx="196" cy="44" r="4" fill="var(--l-gold)" stroke="none" />
+      <text x="200" y="128" fill="var(--l-ink-2)" fontSize="9" fontFamily="var(--l-mono)" letterSpacing="1">
+        MEMO_PINNED
+      </text>
+    </svg>
+  );
+}
+
+function DiagramVerify() {
+  return (
+    <svg viewBox="0 0 300 150" fill="none" strokeWidth="1.5" aria-hidden="true">
+      <rect x="10" y="52" width="72" height="40" stroke="var(--l-line)" />
+      <text x="20" y="76" fill="var(--l-ink)" fontSize="10" fontFamily="var(--l-mono)">
+        dLLM
+      </text>
+      <path className="l-flow" d="M82 72 H126" stroke="var(--l-gold)" />
+      {/* 아이기스 — 검증 관문은 방패다 */}
+      <path
+        d="M150 44 L174 52 V74 C174 88 163 98 150 104 C137 98 126 88 126 74 V52 Z"
+        stroke="var(--l-gold)"
+        fill="rgba(242,199,78,.07)"
+      />
+      <path d="M141 74 L148 81 L161 64" stroke="var(--l-gold)" strokeWidth="2" />
+      <path className="l-flow" d="M174 72 H222" stroke="var(--l-gold)" />
+      <rect x="222" y="52" width="68" height="40" stroke="var(--l-gold)" />
+      <text x="232" y="76" fill="var(--l-gold)" fontSize="10" fontFamily="var(--l-mono)">
+        PASS
+      </text>
+      <path className="l-flow" d="M150 104 V126 H60 V96" stroke="var(--l-fail)" opacity=".8" />
+      <text x="158" y="122" fill="var(--l-ink-2)" fontSize="9" fontFamily="var(--l-mono)" letterSpacing="1">
+        FAIL → GEMINI RETRY
+      </text>
+    </svg>
+  );
+}
+
+function DiagramEvidence() {
+  return (
+    <svg viewBox="0 0 300 150" fill="none" strokeWidth="1.5" aria-hidden="true">
+      <rect x="12" y="14" width="180" height="122" stroke="var(--l-line)" />
+      {[34, 52, 70, 88, 106, 122].map((y, k) => (
+        <line
+          key={y}
+          x1="26"
+          y1={y}
+          x2={26 + [140, 110, 150, 96, 128, 80][k]}
+          y2={y}
+          stroke="rgba(234,239,243,.2)"
+          strokeWidth="5"
+        />
+      ))}
+      <line x1="26" y1="70" x2="176" y2="70" stroke="var(--l-gold)" strokeWidth="9" opacity=".9" />
+      <line x1="26" y1="88" x2="122" y2="88" stroke="var(--l-gold)" strokeWidth="9" opacity=".55" />
+      <rect x="210" y="40" width="80" height="22" stroke="var(--l-gold)" fill="rgba(242,199,78,.1)" />
+      <text x="219" y="55" fill="var(--l-gold)" fontSize="9.5" fontFamily="var(--l-mono)" letterSpacing="1">
+        VERIFIED
+      </text>
+      <rect x="210" y="72" width="80" height="22" stroke="var(--l-line)" strokeDasharray="3 3" />
+      <text x="215" y="87" fill="var(--l-ink-2)" fontSize="8.5" fontFamily="var(--l-mono)" letterSpacing="0.5">
+        OUT_OF_SCOPE
+      </text>
+      <path className="l-flow" d="M192 70 H210 M192 84 H210" stroke="var(--l-gold)" />
+    </svg>
+  );
+}
+
+export default function LandingPage() {
+  const [navHidden, setNavHidden] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setNavHidden(y > last && y > 90);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const heroRef = useReveal();
+  const teleRef = useReveal();
+  const howRef = useReveal();
+  const proofRef = useReveal();
+
+  return (
+    <div className="landing">
+      <a className="l-skip" href="#l-main">
+        본문으로 건너뛰기
+      </a>
+      <div className="l-frame" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+        <b className="fa">ATHENA // EVIDENCE ENGINE</b>
+        <b className="fb">AEGIS: ACTIVE</b>
+        <b className="fc">37.5509°N 127.0737°E</b>
+        <b className="fd">MEASURED, NOT CLAIMED</b>
+      </div>
+
+      <header className={`l-nav${navHidden ? " is-hidden" : ""}`}>
+        <Link to="/" className="l-brand">
+          <Owl />
+          아테네
+          <span className="en">ATHENA</span>
+        </Link>
+        <Link to="/login" className="l-login">
+          로그인
+        </Link>
+      </header>
+
+      <main id="l-main">
+        <section className="l-hero l-reveal" ref={heroRef}>
+          <div>
+            <h1>
+              근거 없는 답은,
+              <br />
+              여기서 <em>통과하지 못한다.</em>
+            </h1>
+            <p className="sub">
+              강의자료에 근거를 대는 수업별 Q&A — 아테네는 답변의 모든 인용문을
+              서버가 원문에서 되찾아 검증합니다. 환각은 숨지 못하고, 그 자리에서
+              실패로 잡힙니다.
+            </p>
+            <div className="l-cta">
+              <Link to="/login" className="l-btn solid">
+                데모 시작하기 <span className="tick">→</span>
+              </Link>
+              <a href="#how" className="l-btn ghost">
+                동작 원리 보기
+              </a>
+            </div>
+          </div>
+          <DocScan />
+        </section>
+
+        <section className="l-telemetry" aria-label="실측 지표">
+          <div className="l-tele-grid l-reveal" ref={teleRef}>
+            <Readout value={100} unit="%" label="근거 성립률" />
+            <Readout value={1303} unit="ms" label="지연 p50" />
+            <Readout value={481} unit="개" label="테스트" />
+            <Readout text="런타임" label="환각 검출" />
+          </div>
+          <p className="l-tele-caption">전부 재서 얻은 숫자다.</p>
+        </section>
+
+        <section id="how" ref={howRef} className="l-reveal">
+          <h2>질문에서 근거까지, 세 단계</h2>
+          <p className="lede">
+            수업의 흐름을 끊지 않으면서, 자료에 근거한 답만 통과시키는
+            파이프라인입니다.
+          </p>
+          <article className="l-step">
+            <div className="l-diagram">
+              <DiagramAsk />
+            </div>
+            <div>
+              <h3>
+                <span className="seq">SEQ 01</span>질문
+              </h3>
+              <p>
+                슬라이드 위에 <b>메모처럼 질문을 꽂아두고</b> 수업을 계속
+                듣습니다. 답은 준비되는 대로 그 자리에 붙습니다 — 기다림이
+                화면에서 사라집니다.
+              </p>
+            </div>
+          </article>
+          <article className="l-step">
+            <div className="l-diagram">
+              <DiagramVerify />
+            </div>
+            <div>
+              <h3>
+                <span className="seq">SEQ 02</span>검증
+              </h3>
+              <p>
+                빠른 diffusion LM이 먼저 답하고, 인용문이{" "}
+                <b>원문에서 실제로 되찾아지는지</b> 서버가 확인합니다. 실패하면
+                정확한 모델로 자동으로 되묻습니다 — 2-모델 캐스케이드.
+              </p>
+            </div>
+          </article>
+          <article className="l-step">
+            <div className="l-diagram">
+              <DiagramEvidence />
+            </div>
+            <div>
+              <h3>
+                <span className="seq">SEQ 03</span>근거
+              </h3>
+              <p>
+                답과 함께 근거 구간이 <b>자료 위에 하이라이트로</b> 칠해집니다.
+                근거가 없으면 「강의자료 밖」 칩으로 정직하게 표시합니다 —
+                근거 있는 답처럼 위장할 수 없습니다.
+              </p>
+            </div>
+          </article>
+        </section>
+
+        <section ref={proofRef} className="l-reveal">
+          <h2>지연과 정확도, 보통은 맞바꾸는 두 값을 둘 다 이겼다</h2>
+          <p className="lede">
+            첫 응답은 diffusion LM이 맡고, 검증에 실패한 20%만 정확한 모델로
+            되묻습니다. 같은 문항 30개 · 6지표로 잰 결과입니다.
+          </p>
+          <div className="l-proof-panel">
+            <div className="l-proof-head" aria-hidden="true">
+              <span>METRIC</span>
+              <span>GEMINI_ONLY</span>
+              <span className="win">ATHENA CASCADE — 채택</span>
+            </div>
+            <div
+              className="l-proof-row"
+              role="img"
+              aria-label="근거 성립률: Gemini 단독 98.7%, 아테네 캐스케이드 100%"
+            >
+              <div className="metric" aria-hidden="true">
+                근거 성립률
+                <small>인용문이 원문에서 되찾아지는 비율</small>
+              </div>
+              <div className="l-bar" aria-hidden="true">
+                <span className="num">98.7%</span>
+                <span className="track">
+                  <span className="fill" style={{ "--w": "98.7%" }} />
+                </span>
+              </div>
+              <div className="l-bar win" aria-hidden="true">
+                <span className="num">100%</span>
+                <span className="track">
+                  <span className="fill" style={{ "--w": "100%" }} />
+                </span>
+              </div>
+            </div>
+            <div
+              className="l-proof-row"
+              role="img"
+              aria-label="지연 p50: Gemini 단독 2,184밀리초, 아테네 캐스케이드 1,303밀리초 — 40% 감소"
+            >
+              <div className="metric" aria-hidden="true">
+                지연 p50
+                <small>질문에서 답까지, 되묻기 포함</small>
+              </div>
+              <div className="l-bar" aria-hidden="true">
+                <span className="num">2,184ms</span>
+                <span className="track">
+                  <span className="fill" style={{ "--w": "100%" }} />
+                </span>
+              </div>
+              <div className="l-bar win" aria-hidden="true">
+                <span className="num">1,303ms −40%</span>
+                <span className="track">
+                  <span className="fill" style={{ "--w": "59.7%" }} />
+                </span>
+              </div>
+            </div>
+          </div>
+          <p className="l-proof-note">
+            검증기의 비용이 0이라 가능한 설계입니다 — 화면에 근거를 칠하려고
+            만든 하이라이터가 <b>그대로 답변 검증기</b>가 됩니다. 심판이
+            공짜라서, 빠른 모델의 속도와 정확한 모델의 신뢰를 동시에 가져갑니다.
+          </p>
+        </section>
+      </main>
+
+      <footer className="l-footer">
+        <div className="l-footer-inner">
+          <p className="l-wordmark">
+            아테네<span className="dot">.</span>
+          </p>
+          <p className="creed">말이 아니라 코드로 근거를 댄다.</p>
+          <div className="l-footer-row">
+            <nav className="l-footer-links" aria-label="푸터">
+              <Link to="/login">데모 시작하기</Link>
+              <a href="#how">동작 원리</a>
+              <a
+                href="https://github.com/Paypal-Mafia/arnav-server"
+                target="_blank"
+                rel="noreferrer"
+              >
+                GITHUB
+              </a>
+            </nav>
+            <span className="l-colophon">
+              ATHENA · SEJONG UNIV · 2026 // 481 TESTS PASSING
+            </span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

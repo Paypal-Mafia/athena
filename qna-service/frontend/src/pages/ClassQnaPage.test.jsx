@@ -53,6 +53,7 @@ const CONVERSATION = {
 
 function mockBackend({
   questions = [UNANSWERED, ANSWERED], week = 3, material = null, conversations = [],
+  seniors = [],
 } = {}) {
   api.mockImplementation((method, path) => {
     if (path === "/classes/mine") return Promise.resolve([OFFERING]);
@@ -71,10 +72,20 @@ function mockBackend({
       if (material && material.week === asked) return Promise.resolve(material);
       return Promise.reject(new ApiError(404, { detail: "올린 자료가 없습니다." }));
     }
-    if (path === "/classes/7/related-offerings") return Promise.resolve([]);
+    if (path === "/classes/7/related-offerings")
+      return Promise.resolve(seniors.length ? [{ id: 70, year: 2025, semester: "2학기" }] : []);
+    if (path.startsWith("/classes/70/related-questions"))
+      return Promise.resolve({ count: seniors.length, results: seniors });
     return Promise.resolve(null);
   });
 }
+
+const SENIOR = {
+  id: 81, week: 3, content: "무순리스트면 removeMin이 느리지 않나요?",
+  answer: "느립니다 — O(n)입니다.",
+  evidence: { week: 3, page: 2, quote: "우선순위 큐를 무순리스트로 구현", spans: [[0, 17]] },
+  source: "material", sources: [],
+};
 
 const renderPage = () =>
   render(
@@ -126,8 +137,75 @@ describe("ClassQnaPage", () => {
     mockBackend();
     renderPage();
 
+    // 보던 주차를 들고 간다 — 건너가서 다시 고르게 하지 않는다
     await waitFor(() => expect(screen.getByRole("link", { name: /복습 보기/ }))
-      .toHaveAttribute("href", "/class/7/canvas"));
+      .toHaveAttribute("href", "/class/7/canvas?week=3"));
+  });
+
+  // ── 이 쪽에서 선배들이 막힌 곳 ────────────────────────────
+  //
+  // 예전 「선배들이 이 주차에 많이 한 질문」 토글은 주차 단위였고, 그래서
+  // 12쪽에서 막힌 학생에게 아무 관계 없는 5건을 보여줬다. 지금 보는 쪽으로
+  // 좁혀야 값을 한다.
+
+  it("보고 있는 쪽에 선배 질문이 있으면 개수만 띄운다", async () => {
+    // 질문 글자는 0이다 — 자리를 상시로 잡아두면 대부분의 쪽에서 빈 칸이 되고
+    // 정작 있을 때의 신호가 묻힌다.
+    mockBackend({ material: MATERIAL, seniors: [SENIOR] });
+    renderPage();
+    await waitFor(() => screen.getByText("1 / 3"));
+
+    // 1쪽에는 없다 — 선배 근거는 2쪽이다
+    expect(screen.queryByRole("button", { name: /선배 \d+건/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "선배 1건" })).toBeInTheDocument());
+    expect(screen.queryByText(/removeMin이 느리지/)).toBeNull();
+  });
+
+  it("개수를 누르면 그 쪽 선배 질문이 펼쳐진다", async () => {
+    mockBackend({ material: MATERIAL, seniors: [SENIOR] });
+    const { container } = renderPage();
+    await waitFor(() => screen.getByText("1 / 3"));
+    fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
+    await waitFor(() => screen.getByRole("button", { name: "선배 1건" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "선배 1건" }));
+
+    // 인용문은 자료 본문에도 같은 글자로 있다 — 시트 안으로 좁혀 확인한다
+    const sheet = within(container.querySelector(".senior-sheet"));
+    expect(sheet.getByText(/removeMin이 느리지/)).toBeInTheDocument();
+    // 왜 이 쪽인지를 말해야 한다 — 이 인용문이 내 자료에서 찾아진 것이 이유 전부다
+    expect(sheet.getByText(/우선순위 큐를 무순리스트로 구현/)).toBeInTheDocument();
+    expect(sheet.getByText(/선배 · 2025-2학기/)).toBeInTheDocument();
+  });
+
+  it("쪽을 넘기면 열린 선배 목록을 접는다", async () => {
+    // 안 접으면 2쪽 질문 목록이 3쪽 위에 떠서 3쪽의 질문으로 읽힌다
+    mockBackend({ material: MATERIAL, seniors: [SENIOR] });
+    renderPage();
+    await waitFor(() => screen.getByText("1 / 3"));
+    fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
+    await waitFor(() => screen.getByRole("button", { name: "선배 1건" }));
+    fireEvent.click(screen.getByRole("button", { name: "선배 1건" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
+
+    await waitFor(() => expect(screen.queryByText(/removeMin이 느리지/)).toBeNull());
+  });
+
+  it("자리를 못 찾은 선배 질문은 아무 쪽에도 띄우지 않는다", async () => {
+    // 서버가 인용문을 내 자료에서 못 찾으면 evidence가 null로 온다. 쪽 번호로
+    // 물러나면 다른 PDF의 번호를 내 슬라이드에 붙이게 된다.
+    mockBackend({ material: MATERIAL, seniors: [{ ...SENIOR, evidence: null }] });
+    renderPage();
+    await waitFor(() => screen.getByText("1 / 3"));
+    fireEvent.click(screen.getByRole("button", { name: "다음 페이지" }));
+
+    await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /선배 \d+건/ })).toBeNull();
   });
 
   it("수업 정보를 머리띠 한 줄에 담는다", async () => {
@@ -189,10 +267,13 @@ describe("ClassQnaPage", () => {
       { target: { value: "어떻게 구현하나요?" } });
     fireEvent.click(send());
 
+    // 자료가 근거 쪽으로 옮겨 간다 — 이 이동이 "찾았다"를 보여주는 장면이다
     await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
-    const marks = container.querySelectorAll("mark");
-    expect(marks).toHaveLength(1);
-    expect(marks[0]).toHaveTextContent("우선순위 큐를 무순리스트로 구현");
+    // 자료 위에 상자를 그리지 않는다. 교수님 슬라이드 위에 얹히는 모양이
+    // 지저분했고, 근거는 답변 말풍선이 인용문으로 말한다.
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
+    expect(within(container.querySelector(".conversation"))
+      .getByText(/우선순위 큐를 무순리스트로 구현/)).toBeInTheDocument();
   });
 
   it("근거 없는 답변은 보던 페이지를 그대로 둔다", async () => {
@@ -240,7 +321,7 @@ describe("ClassQnaPage", () => {
     fireEvent.change(screen.getByPlaceholderText(/궁금했던 것/),
       { target: { value: "어떻게 구현하나요?" } });
     fireEvent.click(send());
-    await waitFor(() => expect(container.querySelectorAll("mark")).toHaveLength(1));
+    await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
 
     api.mockImplementation((method, path) =>
       method === "POST" && path === "/classes/7/questions"
@@ -254,8 +335,11 @@ describe("ClassQnaPage", () => {
       { target: { value: "퀵 정렬은요?" } });
     fireEvent.click(send());
 
-    await waitFor(() => expect(container.querySelectorAll("mark")).toHaveLength(0));
-    expect(screen.getByText("2 / 3")).toBeInTheDocument();   // 페이지는 그대로 둔다
+    // 근거 없는 답이 와도 보던 쪽을 그대로 둔다 — 화면이 움직이면 그 움직임을
+    // "찾았다"로 읽는다.
+    await waitFor(() => expect(within(container.querySelector(".conversation"))
+      .getByText(/자료에 없습니다/)).toBeInTheDocument());
+    expect(screen.getByText("2 / 3")).toBeInTheDocument();
   });
 
   // ── 이어지는 대화 ─────────────────────────────────────────
@@ -330,7 +414,7 @@ describe("ClassQnaPage", () => {
       .getByRole("button", { name: "근거 2쪽 보기" }));
 
     await waitFor(() => expect(screen.getByText("2 / 3")).toBeInTheDocument());
-    expect(container.querySelectorAll("mark")).toHaveLength(1);
+    expect(container.querySelectorAll("mark")).toHaveLength(0);
   });
 
   it("주차를 바꾸면 그 주차 자료를 불러온다", async () => {

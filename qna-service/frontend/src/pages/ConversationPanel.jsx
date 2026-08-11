@@ -95,7 +95,19 @@ export default function ConversationPanel({ conversation, onSelect, classId,
                     </button>
                   )}
 
-                  {/* 근거는 답변의 속성이다. 그래서 이 버튼은 답변 말풍선 안에 있다. */}
+                  {/* 근거를 **글자로** 보여준다. 예전에는 자료 위에 상자를 그렸는데,
+                      그 상자가 교수님 슬라이드 위에 얹히는 모양이 지저분했다.
+                      인용문은 원문에서 되찾아 검증된 문장이라 그대로 옮겨도
+                      안전하고, 읽는 사람은 이것만으로 "자료의 어디서 왔나"를 안다.
+                      근거 우선 모드에서는 위 hint가 이미 같은 문장을 쓰므로 두 번
+                      쓰지 않는다. */}
+                  {!hideAnswer && turn.evidence?.quote && (
+                    <p className="evidence-quote">“{turn.evidence.quote}”</p>
+                  )}
+
+                  {/* 근거는 답변의 속성이다. 그래서 이 버튼은 답변 말풍선 안에 있다.
+                      상자를 걷어낸 뒤에도 이 쪽 이동은 남긴다 — 답이 도착하며
+                      왼쪽이 그 쪽으로 넘어가는 것이 "찾았다"를 보여주는 장면이다. */}
                   {turn.evidence?.page && (
                     <button type="button" className="evidence-chip"
                             onClick={() => onSelect?.(turn)}>
