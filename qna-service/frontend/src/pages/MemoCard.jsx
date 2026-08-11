@@ -68,12 +68,18 @@ export default function MemoCard({ memo, onSubmit, onCancel, onShowSource }) {
               <div className="answer">{memo.answer}</div>
             )}
           </div>
-          {memo.evidence?.page && (
+          {memo.evidence?.page ? (
             <button type="button" className="memo-source"
                     onClick={() => onShowSource?.(memo.evidence)}>
               근거 · {memo.evidence.week}주차 {memo.evidence.page}쪽
             </button>
-          )}
+          ) : memo.source !== "web" && memo.answer ? (
+            /* 근거도 없고 인터넷 검색도 아니다. 아무것도 안 그리면 근거 있는 답과
+               똑같이 보이는데, 시험은 교수 자료에서 나오므로 학생이 자료에 없는
+               내용을 자료에 있는 것으로 알고 외운다. 눌러서 갈 곳이 없으니
+               버튼이 아니라 글로 둔다. */
+            <p className="memo-ungrounded">자료에서 근거를 찾지 못한 답이에요</p>
+          ) : null}
           <AnswerSources source={memo.source} sources={memo.sources} />
         </>
       )}

@@ -118,6 +118,22 @@ describe("MemoCard — 답이 왔을 때", () => {
     expect(screen.getByText("인터넷 검색")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "wikipedia.org" })).toBeInTheDocument();
   });
+
+  it("근거도 인터넷 검색도 아닌 답은 근거가 없다고 밝힌다", () => {
+    // 아무것도 안 그리면 근거 있는 답과 똑같이 보인다. 시험은 교수 자료에서
+    // 나오므로, 학생이 자료에 없는 내용을 자료에 있는 것으로 알고 외운다.
+    render(<MemoCard onSubmit={vi.fn()} onCancel={vi.fn()}
+                     memo={{ ...ANSWERED, evidence: null, source: "material" }} />);
+
+    expect(screen.getByText(/근거를 찾지 못한/)).toBeInTheDocument();
+  });
+
+  it("근거가 있으면 그 표식을 대신 쓰지 않는다", () => {
+    // 위 문구가 근거 있는 답에까지 뜨면 반대 방향으로 거짓말을 한다
+    render(<MemoCard memo={ANSWERED} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.queryByText(/근거를 찾지 못한/)).not.toBeInTheDocument();
+  });
 });
 
 describe("MemoCard — 실패했을 때", () => {

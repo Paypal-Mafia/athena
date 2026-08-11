@@ -92,6 +92,17 @@
   outline-offset: 2px;
 }
 
+/* 근거 없는 답의 표식. 근거 버튼(.memo-source)과 **같은 자리, 다른 모양**이어야
+   한다 — 색만 다르면 훑어보는 눈에는 같은 것으로 읽힌다. 테두리를 없애 "누를 수
+   있는 것"이 아님을 형태로 말하고, 경고가 아니므로 붉게 쓰지 않는다.
+   --ink-2는 흰 배경 5.33:1로 AA를 넘는다(--muted는 2.75:1이라 못 쓴다). */
+.memo-ungrounded {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  word-break: keep-all;
+}
+
 .dock {
   display: flex;
   align-items: center;
