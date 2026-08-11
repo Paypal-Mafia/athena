@@ -76,7 +76,8 @@ class ClassQuestionsView(APIView):
 
         # 답변 생성이 실패해도 질문은 이미 저장됐다. Answer만 안 생긴다.
         draft = generate_answer(offering, question.content, question.week, pages,
-                                history, verify_pages=verify_pages)
+                                history, verify_pages=verify_pages,
+                                anchor=question.anchor)
         if draft:
             Answer.objects.create(
                 question=question,

@@ -119,12 +119,35 @@ def _week_layer(week, pages):
             + f"=== 강의자료 ===\n{material}\n=== 끝 ===\n\n")
 
 
-def prompt_layers(class_offering, question_text, week, pages=None, history=None):
+def _anchor_layer(anchor):
+    """학생이 슬라이드에서 가리킨 자리. 없으면 빈 문자열.
+
+    **캐시 접두사에 넣지 않는다.** week 층에 넣으면 질문마다 접두사가 달라져
+    프롬프트 캐시가 통째로 죽는다. 질문 층 앞에 따로 두면 비용 증가가 앵커
+    텍스트 400자뿐이다.
+
+    지시대명사를 어디에 연결할지 명시하는 문장이 핵심이다. 텍스트만 던지면
+    모델은 그것이 인용인지 질문의 일부인지 모른다.
+    """
+    text = (anchor or {}).get("text") if isinstance(anchor, dict) else None
+    text = (text or "").strip()
+    if not text:
+        return ""
+    page = (anchor or {}).get("page")
+    where = f"{page}쪽" if page else "자료"
+    return ("학생이 강의자료의 다음 부분을 가리키며 물었습니다. 질문의 '이거', "
+            "'여기', '이 부분'은 모두 아래를 뜻합니다.\n\n"
+            f"=== 가리킨 곳 ({where}) ===\n{text}\n=== 끝 ===\n\n")
+
+
+def prompt_layers(class_offering, question_text, week, pages=None, history=None,
+                  anchor=None):
     """[(계층 이름, 텍스트)] — 변경 주기가 느린 것부터."""
     return [
         ("global", _GLOBAL_LAYER),
         ("class", _class_layer(class_offering)),
         ("week", _week_layer(week, pages)),
+        ("anchor", _anchor_layer(anchor)),
         ("history", _history_block(history)),
         ("question", f"질문: {question_text}"),
     ]
@@ -140,9 +163,11 @@ def cacheable_prefix(class_offering, week, pages=None):
                    if name in CACHEABLE_LAYERS)
 
 
-def build_prompt(class_offering, question_text, week, pages=None, history=None):
+def build_prompt(class_offering, question_text, week, pages=None, history=None,
+                 anchor=None):
     return "".join(text for _, text in
-                   prompt_layers(class_offering, question_text, week, pages, history))
+                   prompt_layers(class_offering, question_text, week, pages, history,
+                                 anchor))
 
 
 def build_contents(class_offering, question_text, week, pages=None, history=None, pdf=None):
@@ -407,9 +432,9 @@ def cascade(models, attempt, verify_pages):
     return last, used
 
 
-def _ask_once(class_offering, question_text, week, pages, history, model):
+def _ask_once(class_offering, question_text, week, pages, history, model, anchor=None):
     """모델 한 번 호출해 초안을 만든다. 실패하면 None."""
-    prompt = build_prompt(class_offering, question_text, week, pages, history)
+    prompt = build_prompt(class_offering, question_text, week, pages, history, anchor)
     try:
         raw = _call_model(prompt, model)
     except Exception:
@@ -434,11 +459,14 @@ def _ask_once(class_offering, question_text, week, pages, history, model):
 
 
 def generate_answer(class_offering, question_text, week, pages=None, history=None,
-                    verify_pages=None, allow_web=True):
+                    verify_pages=None, allow_web=True, anchor=None):
     """{"content", "evidence_page", "evidence_quote", "source", "web_sources"} 또는 None.
 
     pages는 프롬프트에 실을 텍스트(열 배치 판), verify_pages는 근거를 되찾을
     기준 텍스트다. 둘이 다른 이유는 material.py 참조.
+
+    anchor는 학생이 슬라이드에서 가리킨 자리(Question.anchor)다. week 층이
+    아니라 별도 층으로 실어 캐시 접두사를 건드리지 않는다 — _anchor_layer 참조.
 
     QNA_FAST_MODEL이 지정돼 있으면 그 모델로 먼저 묻고, 인용문이 원문에서
     되찾아지지 않을 때만 기본 모델로 되묻는다. 지정하지 않으면 지금까지처럼
@@ -463,7 +491,7 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     draft, used = cascade(
         models,
         lambda model: _ask_once(class_offering, question_text, week, pages,
-                                history, model),
+                                history, model, anchor),
         verify_pages if verify_pages is not None else pages,
     )
     if len(used) > 1:
