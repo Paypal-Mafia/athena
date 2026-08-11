@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
 import ConversationPanel from "./ConversationPanel";
 import MaterialViewer from "./MaterialViewer";
 import { weekFromFilename } from "./materialWeek";
+import { groupQuestionsByPage } from "./reviewCards";
+import { fetchSeniorQuestions } from "./seniorArchive";
 
 const WEEKS = Array.from({ length: 16 }, (_, i) => i + 1);
 
@@ -38,6 +40,8 @@ export default function ClassQnaPage() {
   const [uploading, setUploading] = useState(false);
   // 파일명에서 주차를 읽어 올렸을 때, 무엇을 근거로 그랬는지 화면에 남긴다.
   const [weekNotice, setWeekNotice] = useState("");
+  const [seniors, setSeniors] = useState([]);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   useEffect(() => {
     if (!location.state?.offering) {
@@ -61,8 +65,31 @@ export default function ClassQnaPage() {
     api("GET", `/classes/${id}/conversations?week=${week}`)
       .then((rows) => { if (!ignore) setConversation(rows?.[0] ?? null); })
       .catch(() => { if (!ignore) setConversation(null); });
+    // 선배 문답. 자리는 서버가 인용문으로 되찾아 **내 쪽 번호**로 바꿔 준다.
+    setSheetOpen(false);
+    fetchSeniorQuestions(api, id, week)
+      .then((rows) => { if (!ignore) setSeniors(rows); })
+      .catch(() => { if (!ignore) setSeniors([]); });
     return () => { ignore = true; };
   }, [id, week]);
+
+  /** 지금 보고 있는 쪽에 선배가 남긴 질문.
+   *
+   * 쪽 단위다. 예전 「선배들이 이 주차에 많이 한 질문」 토글은 주차 단위였고,
+   * 그래서 12쪽에서 막힌 학생에게 아무 관계 없는 5건을 보여줬다. 지금 보는
+   * 자리로 좁혀야 값을 한다.
+   *
+   * 자리를 못 찾은 선배 질문은 여기 들어오지 않는다(reviewCards). 쪽 번호로
+   * 물러나면 다른 PDF의 번호를 내 슬라이드에 붙이게 된다.
+   */
+  const seniorsHere = useMemo(() => {
+    const { byPage } = groupQuestionsByPage({ seniors, week });
+    return byPage[viewerPage]?.cards ?? [];
+  }, [seniors, week, viewerPage]);
+
+  // 쪽이 바뀌면 시트를 접는다. 안 접으면 3쪽 질문 목록이 열린 채로 7쪽 위에
+  // 떠서, 보는 사람은 그것을 7쪽의 질문으로 읽는다.
+  useEffect(() => { setSheetOpen(false); }, [viewerPage]);
 
   const upload = async (event) => {
     const file = event.target.files?.[0];
@@ -177,7 +204,21 @@ export default function ClassQnaPage() {
 
         <div className="workspace">
           <section className="card workspace-material">
-            <span className="overline">{week}주차 강의자료</span>
+            <div className="material-head">
+              <span className="overline">{week}주차 강의자료</span>
+              {/* 선배가 이 쪽에서 막혔다는 신호. **개수만** 떠 있고 질문은 눌러야
+                  나온다 — 실측상 쪽의 3/4가 0건이라, 자리를 상시로 잡아두면
+                  대부분 빈 칸이 되고 정작 있을 때의 신호가 묻힌다.
+                  0건일 때는 아무 말도 하지 않는다. */}
+              {seniorsHere.length > 0 && (
+                <button type="button"
+                        className={`senior-chip${sheetOpen ? " is-open" : ""}`}
+                        aria-expanded={sheetOpen}
+                        onClick={() => setSheetOpen((open) => !open)}>
+                  선배 {seniorsHere.length}건
+                </button>
+              )}
+            </div>
             {material ? (
               <MaterialViewer material={material} page={viewerPage}
                               onPageChange={setViewerPage} spans={spans} />
@@ -188,6 +229,35 @@ export default function ClassQnaPage() {
                   {uploading ? "읽는 중…" : "강의자료 PDF 고르기"}
                 </label>
                 <p className="caption">🔒 올린 자료는 본인만 봅니다. 공유되는 것은 질문과 답변뿐입니다.</p>
+              </div>
+            )}
+
+            {/* 아래에서 올라오는 시트. 자료 위쪽은 계속 보인다 — 선배가 무엇을
+                물었는지 읽는 동안에도 자기가 보던 슬라이드가 눈에 있어야 한다. */}
+            {sheetOpen && seniorsHere.length > 0 && (
+              <div className="senior-sheet">
+                <div className="senior-sheet-head">
+                  <span className="overline">이 쪽에서 선배들이 막힌 곳</span>
+                  <button type="button" className="senior-sheet-close"
+                          onClick={() => setSheetOpen(false)}>닫기 ✕</button>
+                </div>
+                <ul className="list">
+                  {seniorsHere.map((question) => (
+                    <li key={question.id} className="list-item senior-item">
+                      <p className="q">{question.content}</p>
+                      {/* 인용문을 글자로 보여준다. 이 문장이 내 자료에서 실제로
+                          찾아졌다는 것이 이 질문이 여기 있는 이유 전부다 —
+                          근거를 말하지 않으면 왜 이 쪽인지 알 수 없다. */}
+                      {question.evidence?.quote && (
+                        <p className="hint">“{question.evidence.quote}”</p>
+                      )}
+                      {question.answer && <p className="caption">{question.answer}</p>}
+                      <span className="caption senior-when">
+                        선배 · {question.semester ?? "지난 학기"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </section>
