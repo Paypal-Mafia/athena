@@ -37,3 +37,57 @@
   box-shadow: 0 2px 16px rgba(10, 10, 10, 0.12);
 }
 .slide-board-status { padding: 24px; margin: 0; }
+
+/* 메모지. 슬라이드(흰 종이)와 구별되어야 하므로 표면을 살짝 노랗게 둔다 —
+   포스트잇의 은유가 조작을 설명한다. 근거 상자에 쓰던 호박색과는 다른 값이다:
+   저건 "여기가 근거", 이건 "이건 내가 쓴 것". */
+.memo {
+  width: 260px;
+  padding: 12px;
+  background: #FFFDF5;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(10, 10, 10, 0.10);
+  font-size: 14px;
+  /* 캔버스는 user-select:none인데 답변은 읽고 복사해야 한다. */
+  user-select: text;
+}
+
+.memo-input { min-height: 64px; font-size: 14px; }
+.memo-error { margin: 0 0 8px; }
+.memo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+/* 한국어 산문. keep-all이 없으면 긴 질문이 음절 단위로 쪼개진다. */
+.memo-q, .memo .answer, .memo-waiting {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.memo-q { margin: 0 0 8px; font-weight: 500; }
+
+/* 답이 올 자리. 최소 높이를 미리 주어 도착할 때 카드가 안 튄다. */
+.memo-answer-slot { min-height: 72px; }
+.memo-waiting { margin: 0; padding: 8px 0; }
+
+.memo-source {
+  font: inherit;
+  font-size: 12px;
+  margin-top: 8px;
+  padding: 4px 8px;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.memo-source:hover { background: var(--hover); color: var(--primary-hover); }
+.memo-source:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
