@@ -241,6 +241,26 @@ function DocScan() {
 // 모션 축소·터치 전용·jsdom에서는 기울임 없이 정지 구도만 남는다.
 function HeroVisual() {
   const ref = useRef(null);
+  const glRef = useRef(null);
+
+  // 진짜 3D 층 — three.js는 여기서만 동적 로드된다. 모션 축소·jsdom·
+  // WebGL 불가 환경은 이 effect가 조용히 건너뛰고 SVG 구도만 남는다.
+  useEffect(() => {
+    const host = glRef.current;
+    if (!host || prefersStatic()) return undefined;
+    let cleanup;
+    let cancelled = false;
+    import("./heroScene")
+      .then(({ mountHeroScene }) => {
+        if (!cancelled) cleanup = mountHeroScene(host);
+      })
+      .catch(() => {}); // 로드 실패는 장식의 실패 — 페이지는 멀쩡해야 한다
+    return () => {
+      cancelled = true;
+      if (cleanup) cleanup();
+    };
+  }, []);
+
   useEffect(() => {
     const el = ref.current;
     if (!el || prefersStatic()) return undefined;
@@ -263,6 +283,7 @@ function HeroVisual() {
   }, []);
   return (
     <div className="l-hero-vis" ref={ref}>
+      <div className="l-webgl" ref={glRef} aria-hidden="true" />
       <div className="l-hero-3d">
         <div className="l-athena" aria-hidden="true">
           <AthenaStatue />
