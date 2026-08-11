@@ -11,25 +11,26 @@
    - 순수 #000/#fff 텍스트 금지 */
 
 .landing {
+  /* Genesis base 그대로 — styles.css의 :root와 같은 값들 */
   --l-primary: #6366f1;
   --l-primary-hover: #4f46e5;
-  /* 다크 지면 위 인터랙티브 텍스트 — #6366F1은 근흑 대비 4.0:1이라
-     본문 크기에 못 미쳐서, 같은 인디고 계열의 밝은 단을 쓴다(8.2:1) */
-  --l-primary-ink: #a5b4fc;
-  --l-primary-dim: rgba(99, 102, 241, 0.12);
-  --l-bg: #0a0e12;
-  --l-bg-2: #10161d;
-  --l-bg-3: #161f29;
-  --l-ink: #eaeff3;
-  /* 보조 텍스트는 회색이 아니라 금색 색상환에서 끌어온 웜 그레이 —
-     #ABA48E는 #0A0E12 위 대비 7.9:1 */
-  --l-ink-2: #aba48e;
-  --l-gold: #f2c74e;
-  --l-gold-bright: #ffdd75;
-  --l-gold-dim: rgba(242, 199, 78, 0.13);
-  --l-fail: #ff6b5e;
-  --l-line: rgba(234, 239, 243, 0.16);
-  --l-line-soft: rgba(234, 239, 243, 0.07);
+  --l-primary-ink: #4f46e5;
+  --l-primary-dim: rgba(99, 102, 241, 0.1); /* 앱의 --hover와 동일 */
+  --l-bg: #fafafa; /* 앱 --bg */
+  --l-bg-2: #ffffff; /* 앱 --surface */
+  --l-bg-3: #f4f4f6;
+  --l-ink: #0a0a0a; /* 앱 --ink */
+  --l-ink-2: #6b6b6b; /* 앱 --ink-2 */
+  /* 금색 계열 = 앱의 근거(evidence) 토큰 그대로 —
+     선·텍스트는 --evidence-line(#A16207, 흰 바탕 4.9:1), 진한 텍스트는
+     --evidence-ink(#7A5A08) */
+  --l-gold: #a16207;
+  --l-gold-bright: #7a5a08;
+  --l-gold-dim: rgba(161, 98, 7, 0.1);
+  --l-gold-fill: #fdf0c9; /* 앱 --evidence-bg */
+  --l-fail: #ef4444; /* 앱 --error */
+  --l-line: #e8e8ec; /* 앱 --line */
+  --l-line-soft: #f0f0f3;
   --l-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
   --l-disp: "General Sans", "DM Sans", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   --l-body: "DM Sans", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
@@ -37,8 +38,8 @@
 
   font-family: var(--l-body);
   background:
-    linear-gradient(rgba(234, 239, 243, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(234, 239, 243, 0.025) 1px, transparent 1px),
+    linear-gradient(rgba(10, 10, 10, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 10, 10, 0.03) 1px, transparent 1px),
     var(--l-bg);
   background-size: 72px 72px, 72px 72px, auto;
   color: var(--l-ink);
@@ -49,8 +50,8 @@
 }
 
 html:has(.landing) {
-  scrollbar-color: #2a3440 #0a0e12;
-  background: #0a0e12;
+  scrollbar-color: #c9c9d0 #fafafa;
+  background: #fafafa;
 }
 
 .landing ::selection {
@@ -135,7 +136,7 @@ html:has(.landing) {
   align-items: center;
   justify-content: space-between;
   padding: 18px 28px;
-  background: linear-gradient(rgba(10, 14, 18, 0.92), rgba(10, 14, 18, 0.75) 70%, transparent);
+  background: linear-gradient(rgba(250, 250, 250, 0.95), rgba(250, 250, 250, 0.8) 70%, transparent);
   transition: transform 0.45s var(--l-ease);
 }
 .l-nav.is-hidden { transform: translateY(-110%); }
@@ -315,7 +316,7 @@ html:has(.landing) {
   right: -34px;
   width: clamp(190px, 21vw, 262px);
   pointer-events: none;
-  filter: drop-shadow(0 18px 40px rgba(242, 199, 78, 0.12));
+  filter: drop-shadow(0 18px 40px rgba(161, 98, 7, 0.16));
 }
 @media (prefers-reduced-motion: no-preference) {
   .l-athena { transform: translateZ(-70px); }
@@ -339,7 +340,7 @@ html:has(.landing) {
 /* 메안더(그리스 문양) 헤더 보더 — 아테나의 서명을 공학 그래머로 */
 .l-meander {
   height: 9px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9' viewBox='0 0 18 9'%3E%3Cpath d='M1 8V1h16v4h-9V5h5' fill='none' stroke='%23f2c74e' stroke-opacity='.45' stroke-width='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9' viewBox='0 0 18 9'%3E%3Cpath d='M1 8V1h16v4h-9V5h5' fill='none' stroke='%23a16207' stroke-opacity='.5' stroke-width='1'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
   border-bottom: 1px solid var(--l-line-soft);
 }
@@ -362,16 +363,16 @@ html:has(.landing) {
 }
 .l-doc-line {
   height: 8px;
-  background: rgba(234, 239, 243, 0.13);
+  background: rgba(10, 10, 10, 0.12);
   border-radius: 1px;
   position: relative;
   transition: background 0.35s var(--l-ease);
 }
 .l-doc-line.on {
   background: var(--l-gold);
-  box-shadow: 0 2px 14px rgba(242, 199, 78, 0.35);
+  box-shadow: 0 2px 14px rgba(161, 98, 7, 0.22);
 }
-.l-doc-line.bad { background: var(--l-fail); box-shadow: 0 2px 14px rgba(255, 107, 94, 0.3); }
+.l-doc-line.bad { background: var(--l-fail); box-shadow: 0 2px 14px rgba(239, 68, 68, 0.22); }
 /* 포커스 브래킷: 활성 줄을 무는 꺾쇠 */
 .l-doc-line.on::before,
 .l-doc-line.on::after,
@@ -573,7 +574,7 @@ html:has(.landing) {
   display: block;
   height: 100%;
   width: var(--w);
-  background: rgba(234, 239, 243, 0.35);
+  background: rgba(10, 10, 10, 0.18);
 }
 .l-bar.win .fill { background: var(--l-gold); }
 /* width가 아니라 scaleX를 움직인다 — 레이아웃 스래시 없이 합성만 탄다 */
