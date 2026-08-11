@@ -109,6 +109,71 @@ function Owl({ size = 22, opacity = 1 }) {
   );
 }
 
+// 아테나 여신상 — 아테네 학술원 동상의 구도(볏 투구·창·아이기스·이오니아
+// 기둥머리)를 랜딩의 금색 토큰으로 다시 그린 것. 사진이 아니라 이 월드의
+// 선으로 그려야 배경·계기판과 한 몸으로 읽힌다.
+function AthenaStatue() {
+  return (
+    <svg
+      className="l-athena-svg"
+      viewBox="0 0 260 640"
+      fill="none"
+      stroke="var(--l-gold)"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {/* 방패(아이기스) — 몸 뒤에 깔린다 */}
+      <circle cx="196" cy="248" r="52" fill="rgba(242,199,78,.05)" />
+      <circle cx="196" cy="248" r="38" opacity=".6" />
+      <circle cx="196" cy="248" r="5" fill="var(--l-gold)" stroke="none" />
+      {/* 창 — 왼손 위로, 촉은 잎 모양 */}
+      <line x1="56" y1="70" x2="108" y2="342" />
+      <path d="M52 26 L64 50 L52 70 L40 50 Z" fill="rgba(242,199,78,.15)" />
+      {/* 투구 볏(crest) */}
+      <path d="M120 54 C128 20 162 10 176 20 C158 28 144 42 140 60" fill="rgba(242,199,78,.1)" />
+      {/* 투구와 얼굴 — 기하로 단순화 */}
+      <path d="M114 58 L142 58 L144 76 L134 92 L120 92 L112 76 Z" />
+      <line x1="119" y1="72" x2="137" y2="72" stroke="rgba(234,239,243,.35)" />
+      {/* 어깨·가슴 */}
+      <path d="M94 108 C108 96 150 96 164 108 L168 148 L90 148 Z" fill="rgba(242,199,78,.06)" />
+      {/* 창을 쥔 팔 */}
+      <path d="M98 112 C90 136 86 156 88 178 L104 186" />
+      {/* 방패에 얹은 팔 */}
+      <path d="M162 112 C176 136 184 168 190 198" />
+      {/* 드레이프 — A라인으로 흘러내리는 주름 */}
+      <path
+        d="M90 148 C86 220 78 320 62 520 L198 520 C188 420 182 300 168 148 Z"
+        fill="rgba(242,199,78,.05)"
+      />
+      <path d="M100 192 L160 192 M100 198 L160 198" opacity=".7" />
+      <path d="M112 206 C110 300 106 420 100 518" stroke="rgba(242,199,78,.45)" />
+      <path d="M130 206 C129 310 127 430 125 518" stroke="rgba(242,199,78,.45)" />
+      <path d="M148 206 C149 310 152 430 156 518" stroke="rgba(242,199,78,.45)" />
+      <path d="M86 240 C80 340 72 440 66 516" stroke="rgba(242,199,78,.3)" />
+      <path d="M172 240 C178 340 186 440 192 516" stroke="rgba(242,199,78,.3)" />
+      {/* 대좌와 이오니아 기둥머리 — 사진의 금박 소용돌이(volute) */}
+      <rect x="54" y="520" width="152" height="16" />
+      <rect x="66" y="536" width="128" height="12" fill="rgba(242,199,78,.08)" />
+      <path
+        d="M42 560 Q40 598 78 598 Q102 598 102 576 Q102 560 86 560 Q74 560 74 572 Q74 582 84 582"
+        strokeWidth="2"
+      />
+      <path
+        d="M218 560 Q220 598 182 598 Q158 598 158 576 Q158 560 174 560 Q186 560 186 572 Q186 582 176 582"
+        strokeWidth="2"
+      />
+      {/* 팔메트(부채꼴 잎) */}
+      <path d="M130 596 V566 M118 594 L110 572 M142 594 L150 572 M124 595 L120 568 M136 595 L140 568" />
+      {/* 기둥 홈 — 아래로 사라진다 */}
+      <path
+        d="M96 606 V640 M113 606 V640 M130 606 V640 M147 606 V640 M164 606 V640"
+        stroke="var(--l-line)"
+      />
+    </svg>
+  );
+}
+
 // 히어로 계기: 문서를 훑고, 인용문을 원문에서 되찾고, 판정을 찍는 루프.
 // 한 번은 일부러 실패한다 — 실패가 숨지 않는 것이 이 제품의 정체성이라서.
 const DOC_LINES = [88, 64, 92, 76, 58, 84, 70, 90, 52, 80, 66, 44];
@@ -134,9 +199,6 @@ function DocScan() {
   const step = SCAN_SCRIPT[i];
   return (
     <div className="l-instrument">
-      <div className="l-owl-watermark" aria-hidden="true">
-        <Owl size={150} />
-      </div>
       <div className={`l-scan${staticMode ? "" : " animating"}`}>
         <div className="l-meander" aria-hidden="true" />
         <div className="l-scan-head" aria-hidden="true">
@@ -169,6 +231,43 @@ function DocScan() {
             서버가 답변의 인용문을 원문에서 되찾아 검증하는 과정의 시연
           </span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// 여신상 + 스캔 계기를 한 3D 공간에 놓고 포인터를 따라 기울인다.
+// 여신상은 뒤(translateZ 음수), 계기판은 앞 — 시차가 입체를 만든다.
+// 모션 축소·터치 전용·jsdom에서는 기울임 없이 정지 구도만 남는다.
+function HeroVisual() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersStatic()) return undefined;
+    if (!window.matchMedia("(pointer: fine)").matches) return undefined;
+    const onMove = (e) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--px", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+      el.style.setProperty("--py", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+    };
+    const onLeave = () => {
+      el.style.setProperty("--px", "0");
+      el.style.setProperty("--py", "0");
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    el.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
+  return (
+    <div className="l-hero-vis" ref={ref}>
+      <div className="l-hero-3d">
+        <div className="l-athena" aria-hidden="true">
+          <AthenaStatue />
+        </div>
+        <DocScan />
       </div>
     </div>
   );
@@ -342,7 +441,7 @@ export default function LandingPage() {
               </a>
             </div>
           </div>
-          <DocScan />
+          <HeroVisual />
         </section>
 
         <section className="l-telemetry" aria-label="실측 지표">

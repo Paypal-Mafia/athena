@@ -257,14 +257,43 @@ html:has(.landing) {
 }
 .l-btn .tick { font-family: var(--l-mono); font-weight: 400; color: currentColor; }
 
-/* 히어로 계기: 문서 스캔 패널. 부엉이가 위에서 지켜본다. */
-.l-instrument { position: relative; }
-.l-owl-watermark {
+/* 히어로 비주얼: 아테나 여신상(뒤) + 문서 스캔 계기(앞)를 한 3D 공간에.
+   포인터를 따라 미세하게 기울고, 두 층의 시차가 입체를 만든다. */
+.l-hero-vis {
+  --px: 0;
+  --py: 0;
+  perspective: 1100px;
+  position: relative;
+}
+.l-hero-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  padding: 36px 0 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-hero-3d {
+    transform: rotateY(calc(var(--px) * 7deg)) rotateX(calc(var(--py) * -5deg));
+    transition: transform 0.25s linear;
+  }
+}
+.l-athena {
   position: absolute;
-  top: -72px;
-  right: -8px;
-  opacity: 0.14;
+  top: -64px;
+  right: -34px;
+  width: clamp(190px, 21vw, 262px);
   pointer-events: none;
+  filter: drop-shadow(0 18px 40px rgba(242, 199, 78, 0.12));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-athena { transform: translateZ(-70px); }
+}
+.l-athena-svg { display: block; width: 100%; height: auto; }
+.l-instrument {
+  position: relative;
+  width: min(86%, 430px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-instrument { transform: translateZ(28px); }
 }
 .l-scan {
   position: relative;
@@ -588,9 +617,18 @@ html:has(.landing) {
   .l-proof-head { display: none; }
   .l-proof-row { grid-template-columns: 1fr; gap: 14px; }
 }
+@media (max-width: 900px) {
+  /* 모바일: 여신상은 계기판 뒤에서 흐릿하게 — 좁은 화면을 다투지 않는다 */
+  .l-athena {
+    width: 170px;
+    top: -30px;
+    right: -12px;
+    opacity: 0.4;
+  }
+  .l-instrument { width: 100%; }
+}
 @media (max-width: 720px) {
   .l-tele-grid { grid-template-columns: 1fr 1fr; }
   .l-readout:nth-child(3) { border-left: 0; }
   .l-readout:nth-child(n + 3) { border-top: 1px solid var(--l-line-soft); }
-  .l-owl-watermark { display: none; }
 }
