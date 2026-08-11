@@ -199,3 +199,41 @@ def test_prompt_building_errors_are_not_masked(monkeypatch):
 
     with pytest.raises(AttributeError):
         answer_service.generate_answer(None, "질문", 3)
+
+
+class TestSchemaPassthrough:
+    """심판이 자기 스키마로 답할 수 있어야 한다.
+
+    조용히 RESPONSE_SCHEMA가 쓰이면 심판이 answer/evidence_page 모양으로 답하고,
+    충실도 지표는 아무 값도 못 얻는다.
+    """
+
+    def test_스키마를_주면_어댑터까지_넘어간다(self, monkeypatch):
+        from qna.services import answer
+
+        seen = {}
+
+        def fake(contents, model, timeout_ms=60_000, post=None, schema=None):
+            seen["schema"] = schema
+            return "{}", {}
+
+        monkeypatch.setattr("qna.services.mercury.call_contents", fake)
+        answer.call_model_raw("질문", model="mercury-2", schema={"type": "OBJECT"})
+
+        assert seen["schema"] == {"type": "OBJECT"}
+
+    def test_스키마를_안_주면_기본_스키마가_쓰인다(self, monkeypatch):
+        """켜지 않으면 동작이 조금도 안 바뀐다 — 답변 경로가 이 인자를 안 쓴다."""
+        from qna.services import answer
+
+        seen = {}
+
+        def fake(contents, model, timeout_ms=60_000, post=None, schema=None):
+            seen["schema"] = schema
+            return "{}", {}
+
+        monkeypatch.setattr("qna.services.mercury.call_contents", fake)
+        answer.call_model_raw("질문", model="mercury-2")
+
+        # 어댑터가 None을 받아 스스로 RESPONSE_SCHEMA로 되돌린다 — 원본은 하나다.
+        assert seen["schema"] is None

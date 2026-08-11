@@ -374,7 +374,8 @@ def extract_usage(response):
     }
 
 
-def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
+def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None,
+                      schema=None):
     """(응답 텍스트, usage). 이 함수가 LLM과 닿는 유일한 지점이다.
 
     cache_key는 캐시 관측(cache_probe)이 쓴다. 같은 앞부분을 쓰는 요청을 같은
@@ -388,6 +389,11 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
 
     모델 이름만 보고 업체를 고른다. 여기가 유일한 갈림길이라, 다른 생성 방식을
     재볼 때(계획 D — diffusion LM) 나머지 코드는 건드리지 않는다.
+
+    schema를 주면 그 모양으로 받는다. 기본은 RESPONSE_SCHEMA — 답변 경로는 이
+    인자를 쓰지 않으므로 동작이 조금도 바뀌지 않는다. 평가의 LLM 심판이 이걸
+    쓴다(evaluation.JUDGE_SCHEMA). 어댑터 둘은 이미 schema를 받고 없으면 스스로
+    RESPONSE_SCHEMA로 되돌리므로, 여기서는 그대로 넘긴다.
     """
     from google import genai
     from google.genai import types
@@ -396,10 +402,11 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
 
     model = model or os.environ.get("QNA_MODEL", DEFAULT_MODEL)
     if mercury.handles(model):
-        return mercury.call_contents(contents, model, timeout_ms=timeout_ms)
+        return mercury.call_contents(contents, model, timeout_ms=timeout_ms,
+                                     schema=schema)
     if openai_chat.handles(model):
         return openai_chat.call_contents(contents, model, timeout_ms=timeout_ms,
-                                         cache_key=cache_key)
+                                         cache_key=cache_key, schema=schema)
 
     parts = []
     for kind, payload in contents:
@@ -415,15 +422,16 @@ def call_contents_raw(contents, model=None, timeout_ms=60_000, cache_key=None):
         contents=parts,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=RESPONSE_SCHEMA,
+            response_schema=schema or RESPONSE_SCHEMA,
         ),
     )
     return response.text or "", extract_usage(response)
 
 
-def call_model_raw(prompt, model=None):
+def call_model_raw(prompt, model=None, schema=None):
     """텍스트 하나만 보내는 경우. 상류가 멈춰도 워커를 30초 이상 붙잡지 않는다."""
-    return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000)
+    return call_contents_raw([("text", prompt)], model=model, timeout_ms=30_000,
+                             schema=schema)
 
 
 def check_credentials(model=None):
