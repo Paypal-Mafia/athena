@@ -27,8 +27,13 @@ export function AuthProvider({ children }) {
     return user;
   };
 
-  const signup = async (studentId, password, name) => {
-    await api("POST", "/auth/signup", { student_id: studentId, password, name });
+  // sejongPassword는 세종대 재학생 확인에만 쓰인다. 서버가 한 번 써 보고 버리고,
+  // 여기서도 상태로 붙들지 않는다 — 인자로 지나갈 뿐이다.
+  const signup = async (studentId, password, name, sejongPassword) => {
+    await api("POST", "/auth/signup", {
+      student_id: studentId, password, name,
+      ...(sejongPassword ? { sejong_password: sejongPassword } : {}),
+    });
     return login(studentId, password); // 가입 직후 자동 로그인
   };
 

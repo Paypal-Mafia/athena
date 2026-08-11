@@ -22,6 +22,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from qna.models import ClassMaterial
 from qna.services import answer as answer_service
+from qna.services import lineref
 from qna.services.evaluation import aggregate, load_suite, run_suite, with_retry
 
 METRICS = [
@@ -63,6 +64,9 @@ class Command(BaseCommand):
                                  "--model로 되묻는다 (캐스케이드)")
         parser.add_argument("--with-pdf", action="store_true", dest="with_pdf",
                             help="자료 원본 PDF를 함께 보낸다 (계획 C — 멀티모달)")
+        parser.add_argument("--cite", choices=["quote", "lines"], default="quote",
+                            help="근거를 받는 방식. quote=글자 복사(지금까지), "
+                                 "lines=줄 번호 고르기(select-then-generate)")
         parser.add_argument("--retries", type=int, default=4,
                             help="할당량 초과 시 재시도 횟수 (무료 티어는 분당 15회)")
 
@@ -74,6 +78,19 @@ class Command(BaseCommand):
             cases = [case for case in cases if case["kind"] in wanted]
         if not cases:
             raise CommandError("돌릴 문항이 없습니다.")
+
+        cite = options.get("cite") or "quote"
+        if cite == "lines" and options.get("with_pdf"):
+            # 번호는 텍스트 줄에 붙는다. 이미지를 함께 보내면 모델이 이미지에서 읽고
+            # 아무 번호나 댈 수 있고, 그러면 무엇을 근거로 골랐는지 알 수 없게 된다.
+            raise CommandError("줄 고르기 인용(--cite lines)은 --with-pdf와 "
+                               "함께 쓸 수 없습니다.")
+        if cite == "lines" and options.get("fast_model"):
+            # 캐스케이드의 되묻기 조건이 '인용을 원문에서 못 찾음'인데, 이 방식에서는
+            # 그 일이 거의 일어나지 않는다. 조용히 무시하면 결과 파일에 두 모델이
+            # 적히고 실제로는 하나만 부른 꼴이 된다 — 기록이 거짓이 되면 안 된다.
+            raise CommandError("줄 고르기 인용(--cite lines)은 캐스케이드"
+                               "(--fast-model)와 함께 쓸 수 없습니다.")
 
         try:
             offering = ClassOffering.objects.get(id=options["class_id"])
@@ -111,8 +128,9 @@ class Command(BaseCommand):
                 raise CommandError(str(exc))
 
         mode = "자료 원본 동봉" if options.get("with_pdf") else "텍스트만"
+        how = "줄 고르기" if cite == "lines" else "글자 복사"
         self.stdout.write(f"{suite['name']} · {len(cases)}문항 · {' → '.join(chain)} "
-                          f"· {mode}\n")
+                          f"· {mode} · 인용 {how}\n")
 
         def ask(week, question, history):
             contents = answer_service.build_contents(
@@ -139,7 +157,25 @@ class Command(BaseCommand):
                     "evidence_quote": draft["evidence_quote"],
                     "models_used": used, **spent}
 
-        scores = run_suite(cases, materials, with_retry(ask, retries=options["retries"]))
+        def ask_lines(week, question, history):
+            """줄 번호로 근거를 고르게 하고, 고른 구간을 우리가 잘라낸다.
+
+            **번호는 화면에 칠할 판(plain)에 붙인다.** 표 구조를 살린 판(layout)에
+            붙이면 잘라낸 구간이 칠할 판에 없어서 하이라이트를 못 한다 — 두 벌 중
+            하나를 골라야 하고, 이 방식은 칠할 판을 고른다. 표를 잃는 대가가
+            답변 정확도로 드러날 것이고, 그것이 이 실험에서 재려는 값이다.
+            """
+            prompt = lineref.build_prompt(offering, question, week,
+                                          materials[week], history)
+            started = time.perf_counter()
+            raw, usage = lineref.call(prompt, model=model)
+            latency = int((time.perf_counter() - started) * 1000)
+            outcome = lineref.interpret(raw, materials[week])
+            return {**outcome, "latency_ms": latency, "models_used": [model], **usage}
+
+        chosen = ask_lines if cite == "lines" else ask
+        scores = run_suite(cases, materials,
+                           with_retry(chosen, retries=options["retries"]))
         summary = aggregate(scores)
 
         result = {

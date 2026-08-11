@@ -32,11 +32,11 @@ function Probe() {
   );
 }
 
-function SignupProbe() {
+function SignupProbe({ sejongPassword }) {
   const { signup, me } = useAuth();
   return (
     <div>
-      <button onClick={() => signup("20211234", "pw1234", "서현정")}>가입</button>
+      <button onClick={() => signup("20211234", "pw1234", "서현정", sejongPassword)}>가입</button>
       <p>{me ? `me:${me.name}` : "no-me"}</p>
     </div>
   );
@@ -110,6 +110,29 @@ describe("AuthProvider / useAuth", () => {
       expect(screen.getByText("me:서현정")).toBeInTheDocument());
     expect(api).toHaveBeenCalledWith("POST", "/auth/signup",
       { student_id: "20211234", password: "pw1234", name: "서현정" });
+  });
+
+  it("세종대 포털 비밀번호는 가입 요청에만 실리고, 뒤이은 로그인에는 실리지 않는다", async () => {
+    api.mockImplementation((method, path) => {
+      if (path === "/auth/me") return Promise.reject(new Error("세션 없음"));
+      if (path === "/auth/signup") return Promise.resolve();
+      if (path === "/auth/login") return Promise.resolve({ student_id: "20211234", name: "서현정" });
+      return Promise.reject(new Error(`unexpected call ${method} ${path}`));
+    });
+
+    render(<AuthProvider><SignupProbe sejongPassword="포털pw" /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText("no-me")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "가입" }));
+
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("POST", "/auth/signup", {
+        student_id: "20211234", password: "pw1234", name: "서현정",
+        sejong_password: "포털pw",
+      }));
+    // 확인은 가입 때 한 번뿐이다 - 자동 로그인이 포털 비밀번호를 다시 들고 가면 안 된다
+    expect(api).toHaveBeenCalledWith("POST", "/auth/login",
+      { student_id: "20211234", password: "pw1234" });
   });
 
   it("세션이 도중에 끊기면(api.js의 전역 401 콜백) me를 비운다", async () => {

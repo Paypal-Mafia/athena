@@ -131,3 +131,94 @@ def test_멀티모달로_돌리면_PDF가_실려_나간다(
                  out=str(out), with_pdf=True)
 
     assert all("pdf" in kinds for kinds in seen)
+
+
+# ── 줄 고르기 인용 (--cite lines) ─────────────────────────────
+#
+# 인용을 글자 복사가 아니라 줄 번호로 받는다. 성립이 구조적으로 보장되는 대신
+# **표 구조를 살린 판(layout)을 쓸 수 없다** — 번호를 붙인 판에서 잘라내야 하고,
+# 잘라낸 것이 화면에 칠할 판에도 있어야 하기 때문이다. 그 대가를 재는 것이 목적이다.
+
+
+def fake_line_call(prompt, model=None, timeout_ms=None):
+    """줄 번호로 고르는 모델. 함정 질문에는 0을 준다."""
+    if "자료에 없는 것" in prompt:
+        body = {"answer": "자료에 없습니다.", "evidence_page": 0,
+                "evidence_first_line": 0, "evidence_last_line": 0}
+    else:
+        body = {"answer": "힙순서 속성입니다.", "evidence_page": 2,
+                "evidence_first_line": 2, "evidence_last_line": 2}
+    return json.dumps(body, ensure_ascii=False), {"prompt_tokens": 120,
+                                                  "cached_tokens": 0, "output_tokens": 10}
+
+
+def test_줄_고르기로_물으면_자료에_번호가_붙어_나간다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    seen = []
+
+    def spy(prompt, model=None, timeout_ms=None):
+        seen.append(prompt)
+        return fake_line_call(prompt, model)
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr("qna.services.lineref.call", spy)
+    call_command("evaluate", set=suite_file, class_id=offering.id, owner=user.username,
+                 out=str(tmp_path / "r.json"), cite="lines")
+
+    assert seen and "<1> 첫째 페이지입니다." in seen[0]
+    assert "옮겨 적지 마세요" in seen[0], "글자를 복사하지 말라는 지시가 있어야 한다"
+
+
+def test_줄_고르기의_인용문은_원문에서_잘라_온다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    """이 방식의 요점 — 모델이 옮겨 적지 않으므로 성립이 구조적으로 보장된다."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr("qna.services.lineref.call", fake_line_call)
+    out = tmp_path / "r.json"
+    call_command("evaluate", set=suite_file, class_id=offering.id, owner=user.username,
+                 out=str(out), cite="lines")
+
+    result = json.loads(out.read_text(encoding="utf-8"))
+    grounded = [s for s in result["scores"] if s["id"] == "g1"][0]
+    assert grounded["evidence_quote"] == material.pages["2"]
+    assert result["summary"]["grounding_rate"] == 1.0
+    assert result["summary"]["refusal_accuracy"] == 1.0
+
+
+def test_기본은_지금까지처럼_글자_복사다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    """--cite를 안 주면 동작이 조금도 바뀌지 않는다."""
+    def boom(*args, **kwargs):
+        raise AssertionError("줄 고르기 경로를 불러서는 안 된다")
+
+    monkeypatch.setattr("qna.services.lineref.call", boom)
+    result = run(monkeypatch, suite_file, offering, user, tmp_path)
+
+    assert result["summary"]["grounding_rate"] == 1.0
+
+
+def test_줄_고르기는_멀티모달과_함께_쓸_수_없다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    """번호는 텍스트에 붙는다. PDF를 함께 보내면 무엇을 근거로 골랐는지 알 수 없다."""
+    material.original_pdf = b"%PDF-1.4 fake"
+    material.save(update_fields=["original_pdf"])
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    with pytest.raises(CommandError, match="줄 고르기"):
+        call_command("evaluate", set=suite_file, class_id=offering.id,
+                     owner=user.username, out=str(tmp_path / "x.json"),
+                     cite="lines", with_pdf=True)
+
+
+def test_줄_고르기는_캐스케이드와_함께_쓸_수_없다(
+        monkeypatch, suite_file, offering, user, material, tmp_path):
+    """되묻기 조건이 '인용을 못 찾음'인데, 이 방식에서는 거의 일어나지 않는다.
+
+    조용히 무시하면 결과 파일에는 두 모델이 적히고 실제로는 하나만 부른 꼴이 된다.
+    """
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    with pytest.raises(CommandError, match="줄 고르기"):
+        call_command("evaluate", set=suite_file, class_id=offering.id,
+                     owner=user.username, out=str(tmp_path / "x.json"),
+                     cite="lines", fast_model="mercury-2")

@@ -172,3 +172,36 @@ def locate_evidence(page_text, quote):
         if span and span not in spans:
             spans.append(span)
     return sorted(spans)
+
+
+def find_quote(page_map, quote):
+    """인용문이 실제로 놓인 (쪽 번호, 구간 목록). 못 찾으면 None.
+
+    선배 질문을 내 자료 위에 올릴 때 쓴다. 계보는 학수번호+학과로 잇고
+    (permissions.require_lineage_enrollment) 선배와 나는 다른 개설강좌 —
+    곧 **다른 PDF**다. 교수가 슬라이드 한 장만 끼워 넣어도 12쪽이 서로 다른
+    내용이 되므로, 답변에 적힌 쪽 번호를 그대로 믿으면 **조용히 틀린다.**
+    화면상 멀쩡해 보여서 누가 짚기 전까지 아무도 모르는 종류의 오류다.
+    번호 대신 인용문 글자를 되찾아, 찾은 자리를 답으로 삼는다.
+
+    못 찾으면 None이고, 호출부는 그 질문을 **띄우지 않는다.** 여기서 쪽
+    번호로 물러나면 위에 적은 그 실패로 정확히 되돌아간다.
+
+    여러 쪽에 걸리면 **칠할 구간이 가장 긴 쪽**을 고른다. 인용문이 통째로 든
+    쪽과 짧은 조각 하나만 우연히 걸린 쪽 중 앞엣것이 그 슬라이드다. 같은
+    길이면 앞 쪽을 고른다 — 실측(19건 교차 검사)에서 여러 쪽에 걸린 것은
+    16건 중 1건이었다.
+    """
+    if not quote:
+        return None
+
+    best = None  # (덮은 글자 수, 쪽, 구간)
+    for page in sorted(page_map):
+        spans = locate_evidence(page_map[page], quote)
+        if not spans:
+            continue
+        covered = sum(end - start for start, end in spans)
+        if best is None or covered > best[0]:
+            best = (covered, page, spans)
+
+    return None if best is None else (best[1], best[2])

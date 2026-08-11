@@ -32,6 +32,15 @@ class Question(models.Model):
     archived_content = models.TextField("아카이브용 질문", blank=True)
     # 사소하거나 중복이라 후배에게 보일 가치가 없다고 판단된 질문은 내린다.
     archived = models.BooleanField("아카이브 노출", default=True)
+    # 학생이 슬라이드에서 가리킨 자리. {"week", "page", "u", "v", "text", "at"}
+    #
+    # 좌표는 픽셀이 아니라 **페이지 정규화 0~1**이다. pdf.js를 다른 배율로 다시
+    # 그리는 순간(줌 정착, 창 크기 변경, 다른 기기) 픽셀 좌표는 전부 거짓말이
+    # 된다 — spans를 픽셀이 아니라 문자 오프셋으로 잡은 것과 같은 이유다.
+    #
+    # 새 모델을 만들지 않는 이유: 질문과 1:1이고 따로 조회될 일이 없다.
+    # null 허용은 기존 행과 기존 /class/:id 화면에서 온 질문 때문이다.
+    anchor = models.JSONField("가리킨 자리", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -233,13 +242,35 @@ class Answer(models.Model):
     근거는 페이지 번호와 짧은 인용문만 남긴다. 이 둘은 질문·답변과 함께
     공유되지만, 그것을 자료 위에 칠하는 일은 자기 자료를 가진 사람만 할 수
     있다 — 원본을 공유하지 않는다는 설계가 여기서도 지켜진다.
+
+    자료에서 근거를 못 찾으면 인터넷 검색으로 답한다. 그때는 **어디서 온 답인지
+    반드시 남긴다.** 시험은 교수 자료를 기준으로 나오는데, 검색으로 답한 것을
+    자료 근거와 같은 모양으로 보여주면 학생이 자료에 없는 정의를 자료에 있는
+    것으로 알고 외운다.
     """
+
+    class Source(models.TextChoices):
+        """qna.services.answer의 SOURCE_* 와 같은 문자열이어야 한다(테스트가 지킨다)."""
+
+        MATERIAL = "material", "강의자료"
+        WEB = "web", "인터넷 검색"
 
     question = models.OneToOneField(Question, on_delete=models.CASCADE,
                                     related_name="answer")
     content = models.TextField("답변 내용")
+    # 근거가 있는 주차. None이면 질문의 주차다.
+    #
+    # 크로스위크 답변이 다른 주차 자료를 근거로 삼을 수 있게 되면서 필요해졌다.
+    # 이게 없으면 화면이 질문의 주차를 근거 주차로 착각해 엉뚱한 슬라이드를 연다.
+    # 기존 행은 전부 질문과 같은 주차였으므로 null이 그대로 맞다.
+    evidence_week = models.PositiveSmallIntegerField("근거 주차", null=True, blank=True)
     evidence_page = models.PositiveSmallIntegerField("근거 페이지", null=True, blank=True)
     evidence_quote = models.TextField("근거 인용문", blank=True)
+    # 옛 행은 모두 자료 기반이었으므로 기본값이 그대로 맞다.
+    source = models.CharField("답변 근거", max_length=16,
+                              choices=Source.choices, default=Source.MATERIAL)
+    # [{"title", "uri"}] — 검색으로 답했을 때 모델이 실제로 참고한 문서.
+    web_sources = models.JSONField("인터넷 출처", default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

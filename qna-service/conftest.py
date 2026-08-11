@@ -86,9 +86,38 @@ def make_pdf():
 
 
 @pytest.fixture(autouse=True)
+def _no_real_sejong(monkeypatch):
+    """테스트가 실제 세종대 로그인 페이지를 두드리지 못하게 막는다.
+
+    제품에서는 가입 시 세종대 확인이 기본으로 켜져 있다. 여기서 끄지 않으면 가입을
+    부르는 모든 테스트가 조용히 남의 학교 서버에 로그인을 시도한다 — 느린 것보다
+    무례한 게 문제다. 확인을 보려는 테스트는 QNA_SEJONG_AUTH=1로 켜고 _call_auth를
+    갈아끼운다(accounts/tests/test_signup_sejong.py).
+    """
+    from accounts.services import sejong_member
+
+    monkeypatch.setenv("QNA_SEJONG_AUTH", "0")
+
+    def _refuse(student_id, password):
+        raise AssertionError("테스트가 실제 세종대 사이트를 부르려 했다")
+
+    monkeypatch.setattr(sejong_member, "_call_auth", _refuse)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_llm(monkeypatch):
     """개발자 .env의 GEMINI_API_KEY가 테스트로 새어들지 않게 한다.
 
     키가 필요한 테스트는 본문에서 setenv로 덮어쓴다 — autouse가 먼저 돌므로 안전.
+
+    인터넷 검색 폴백도 함께 끈다. 제품에서는 기본으로 켜져 있어서, 여기서 끄지
+    않으면 자료 근거가 없는 수십 개 테스트가 조용히 실제 검색 API를 부른다.
+    검색을 보려는 테스트는 QNA_WEB_SEARCH=1로 켜고 _call_web을 갈아끼운다.
     """
+    from qna.services import websearch
+
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("QNA_WEB_SEARCH", "0")
+    # 검색 그라운딩이 막혔다는 기억은 프로세스에 남는다(10분). 테스트가 서로에게
+    # 그 상태를 흘리면 "검색을 시도했는가"를 재는 테스트가 순서에 따라 뒤집힌다.
+    websearch.clear_grounding_cooldown()

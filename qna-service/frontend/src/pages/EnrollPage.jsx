@@ -35,6 +35,10 @@ export default function EnrollPage() {
       <main>
         <p className="muted"><Link to="/">← 내 수업</Link></p>
         <h1>수업 등록</h1>
+        <p className="caption" style={{ marginTop: -4 }}>
+          한 과목씩 찾기 번거로우면{" "}
+          <Link to="/enroll/timetable">시간표 사진으로 한 번에</Link> 등록할 수 있어요.
+        </p>
 
         <form onSubmit={search} className="search">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9C9C9C"
@@ -42,7 +46,11 @@ export default function EnrollPage() {
             <circle cx="11" cy="11" r="7" />
             <line x1="21" y1="21" x2="16.6" y2="16.6" />
           </svg>
-          <input placeholder="과목명 또는 학수번호" value={query}
+          {/* placeholder만으로는 이름이 없는 입력이다. 화면에서는 돋보기와 옆의
+              "검색" 버튼이 무엇을 하는 칸인지 말해주지만, 스크린리더로 오면
+              "편집" 한 마디뿐이고 글자를 넣는 순간 placeholder마저 사라진다. */}
+          <input aria-label="과목명 또는 학수번호"
+                 placeholder="과목명 또는 학수번호" value={query}
                  onChange={(e) => setQuery(e.target.value)} required />
           <button type="submit" className="btn btn-sm">검색</button>
         </form>

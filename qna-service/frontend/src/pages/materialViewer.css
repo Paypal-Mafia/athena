@@ -6,7 +6,10 @@
  * 컨테이너에 심는다) 그 변수를 지우면 글자가 좌상단에 뭉친다.
  *
  * 앱 전역 styles.css에 넣지 않고 이 파일로 분리한 이유는 이 규칙들이 pdf.js
- * 마크업 전용이고 Genesis 디자인 토큰과 무관하기 때문이다.
+ * 마크업 전용이기 때문이다 — 위치·z-index·투명도는 pdf.js와의 약속이지 취향이
+ * 아니다. 다만 **색은 예외로 토큰을 쓴다**(--evidence-line). 근거를 무슨 색으로
+ * 가리키는지는 pdf.js 사정이 아니라 제품 결정이고, 텍스트 폴백 경로의 형광펜과
+ * 따로 놀면 같은 기능이 경로에 따라 다른 색이 된다.
  */
 .pdf-text-layer {
   position: absolute;
@@ -48,4 +51,48 @@
 
 .pdf-text-layer ::selection {
   background: rgba(99, 102, 241, 0.3);
+}
+
+/* 캔버스·상자·글자가 겹쳐 놓이는 무대. 크기는 캔버스가 정한다. */
+.pdf-stage {
+  position: relative;
+}
+
+/* 근거 상자 레이어 — 캔버스 위, 글자 아래. 글자 선택을 가로막지 않는다.
+ *
+ * pdf.js는 한 문장을 여러 아이템으로 쪼개 절대배치하므로, 아이템마다 배경을
+ * 칠하면 근거가 끊긴 덩어리로 보인다. 같은 줄에서 이어지는 사각형을 합쳐
+ * 한 번에 그으면 사람이 형광펜을 그은 모양이 된다. 무엇을 칠할지는 여전히
+ * materialEvidence.js가 정하고 여기서는 그리기만 한다.
+ */
+.pdf-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 채우지 않는다. 이 상자 밑에 깔린 것은 교수님 슬라이드의 진짜 픽셀이고, 그
+ * 바닥이 흰지 검은지 컬러 도해인지 우리는 모른다. 반투명 노랑(rgba(250,204,21,.32))
+ * 을 덮었더니 어두운 슬라이드에서 글자가 진흙이 됐다 — 근거를 가리키려다 근거를
+ * 못 읽게 만든 셈이다. 테두리만 두르면 글자 픽셀을 한 개도 건드리지 않는다.
+ *
+ * 선을 2px로 올린 것은 1px 반투명(0.5)이 밝은 슬라이드 위에서 사실상 보이지
+ * 않았기 때문이다. 색은 --evidence-line(#A16207) — 흰 배경 4.92:1, 검은 배경
+ * 4.27:1로 양쪽 다 3:1을 넘는 대역이다(styles.css의 토큰 주석 참고).
+ *
+ * radius는 3px. 더 키우면 모서리가 글자 획을 잘라 먹고, 0이면 화면 요소처럼
+ * 딱딱해진다 — 사람이 자로 대고 네모를 친 정도가 맞다. */
+.pdf-highlight-box {
+  position: absolute;
+  background: transparent;
+  border: 2px solid var(--evidence-line);
+  border-radius: 3px;
+}
+
+/* 상자를 **실제로 그렸을 때만** 예전 형광펜을 끈다. 레이아웃이 없어 사각형을
+ * 못 얻는 환경(jsdom, 폰트 로딩 전)에서는 mark 배경이 그대로 남아야 근거가
+ * 화면에서 사라지지 않는다. */
+.pdf-text-layer.boxed mark {
+  background: transparent;
 }

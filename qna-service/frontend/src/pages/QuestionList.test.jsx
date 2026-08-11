@@ -64,4 +64,32 @@ describe("QuestionList", () => {
 
     expect(onSelect).toHaveBeenCalledWith(ANSWERED);
   });
+
+  const FROM_WEB = {
+    id: 3, week: 4, content: "레드블랙 트리가 뭔가요?",
+    author_name: "서현정", created_at: "2026-09-18T10:00:00+09:00",
+    answer: "균형 이진 탐색 트리입니다.", evidence: null,
+    source: "web",
+    sources: [{ title: "wikipedia.org", uri: "https://example.test/rbtree" }],
+  };
+
+  it("인터넷 검색으로 답한 질문은 그렇다고 밝히고 출처를 건다", () => {
+    render(<QuestionList questions={[FROM_WEB]} />);
+
+    expect(screen.getByText("인터넷 검색")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "wikipedia.org" })).toBeInTheDocument();
+  });
+
+  it("출처 링크를 문답 버튼 안에 넣지 않는다", () => {
+    render(<QuestionList questions={[FROM_WEB]} onSelect={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: "wikipedia.org" }).closest("button")).toBeNull();
+  });
+
+  it("compact 모드에서는 출처를 그리지 않는다", () => {
+    // 좁은 칸이다. 질문만 그리는 곳에 출처 목록을 넣으면 자리를 다 먹는다.
+    render(<QuestionList questions={[FROM_WEB]} compact />);
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });

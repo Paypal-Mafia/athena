@@ -8,7 +8,15 @@ from .serializers import LoginSerializer, SignupSerializer
 
 
 def _account_payload(user):
-    return {"student_id": user.username, "name": user.name}
+    # major/sejong_verified는 화면이 "이 계정은 학교가 확인해 준 계정"임을 보여주기 위한
+    # 것이다. 확인 시각 자체는 내보내지 않는다 - 화면이 쓸 일이 없고, 계정 하나하나의
+    # 가입 시점은 굳이 브라우저까지 나갈 이유가 없다.
+    return {
+        "student_id": user.username,
+        "name": user.name,
+        "major": user.major,
+        "sejong_verified": user.is_sejong_verified,
+    }
 
 
 class SignupView(APIView):

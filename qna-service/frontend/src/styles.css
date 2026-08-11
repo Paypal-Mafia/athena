@@ -21,6 +21,21 @@
      "여기가 근거"라는 표시로만 읽히도록 따뜻한 호박색을 따로 둔다. */
   --evidence-bg: #FDF0C9;
   --evidence-ink: #7A5A08;
+  /* PDF 위에 긋는 근거 상자의 선 색. 위 두 값과 따로 두는 이유는 깔리는 바닥이
+     다르기 때문이다 — --evidence-bg는 우리가 칠한 흰 표면 위에 얹지만, 이 선은
+     교수님 슬라이드 위에 얹히고 그 슬라이드가 흰지 검은지 우리는 모른다.
+     #A16207은 흰 배경 4.92:1, 검은 배경 4.27:1로 양쪽 모두 비텍스트 경계
+     기준(3:1)을 넘는다. 한 단계만 밝혀도(#CA8A04) 흰 배경에서 2.94:1로 떨어져
+     밝은 슬라이드에서 상자가 흐려진다. 아래 hover 토큰과 같은 이유로 값에
+     근거를 남긴다 — 다음에 색을 만질 사람이 이 하한을 모르면 또 밝힌다. */
+  --evidence-line: #A16207;
+  /* 호버 표면. 예전에는 --bg(#FAFAFA)를 재사용했는데 그건 body 배경 그 자체라,
+     카드 위에서는 흰색 대비 1.04:1이고 테두리 없는 카드(.past-mini)에서는
+     페이지 배경과 **완전히 같은 색**이 됐다 — 호버한 줄이 사라진다.
+     회색을 더 진하게 하는 대신 인디고를 아주 얇게 깐다. 인디고는 인터랙티브
+     전용인데 호버야말로 인터랙티브 상태이므로 규율과 어긋나지 않고, 명도차가
+     작아도 색상이 달라 눈에 띈다(.turn .hint가 이미 같은 방식이다). */
+  --hover: rgba(99, 102, 241, 0.10);
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +103,12 @@ a:hover { color: var(--primary-hover); }
 .page-head { display: flex; justify-content: space-between; align-items: center; }
 
 .muted { color: var(--ink-2); font-size: 13px; }
-.caption { color: var(--muted); font-size: 12px; }
+/* .caption이 담는 문자열 중 하나가 "근거: 왼쪽 자료 N쪽"이다. 이 서비스에서 가장
+   중요한 한 줄인데 --muted(#9C9C9C)는 흰 배경 대비 2.75:1로 WCAG AA(4.5:1)를 못
+   넘긴다. 자료가 화면에 함께 있을 때는 형광펜이 진짜 근거라 괜찮지만, 하단 질문
+   목록과 모바일 1열에서는 이 캡션이 근거의 유일한 표식이 된다.
+   --ink-2(#6B6B6B, 5.33:1)는 이미 있는 토큰이라 색을 새로 늘리지 않는다. */
+.caption { color: var(--ink-2); font-size: 12px; }
 .overline {
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -112,13 +132,18 @@ a:hover { color: var(--primary-hover); }
 .list-item { padding: 14px 16px; }
 .list-item + .list-item { border-top: 1px solid var(--line); }
 .list-item > a { display: block; color: var(--ink); font-weight: 500; }
-.list-item:hover { background: var(--bg); }
+.list-item:hover { background: var(--hover); }
 
 .row { display: flex; gap: 8px; align-items: center; }
 .between { justify-content: space-between; }
 
-/* 입력 — 6px, focus 인디고 링 */
-input, textarea, select {
+/* 입력 — 6px, focus 인디고 링
+   체크박스·라디오·파일은 이 규칙을 받으면 안 된다. `input` 전체에 width:100%와
+   padding·border를 걸어 두는 바람에 "근거 먼저 보기"의 체크박스가 열 너비만큼
+   늘어나, 네모 대신 **슬라이더 트랙처럼 보이는 빈 막대**가 됐다. 무엇을 켜고
+   끄는 것인지 화면이 말해주지 못했다. 타입을 골라서 건다. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea, select {
   font: inherit;
   font-size: 14px;
   color: var(--ink);
@@ -129,10 +154,22 @@ input, textarea, select {
   background: var(--surface);
 }
 input::placeholder, textarea::placeholder { color: var(--muted); }
-input:focus, textarea:focus, select:focus {
+input:not([type="checkbox"]):not([type="radio"]):focus,
+textarea:focus, select:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+/* 체크박스는 브라우저 기본 네모를 그대로 쓰되 색만 인디고로 맞춘다. 직접 그리면
+   포커스 링·고대비 모드·터치 타깃을 전부 다시 만들어야 하는데, 이 앱에 체크박스는
+   하나뿐이라 그 값을 하지 않는다. */
+input[type="checkbox"], input[type="radio"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex: none;
 }
 textarea { min-height: 88px; resize: vertical; }
 label { display: block; margin: 14px 0 0; font-size: 13px; font-weight: 500; }
@@ -153,9 +190,16 @@ select { width: auto; padding: 8px 12px; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 버튼 이름은 절대 접히면 안 된다. 검색 바에서 "검색"이 실제로 검/색 두 줄로
+     쪼개져 세로로 길쭉한 덩어리가 됐다 — 두 글자짜리 한국어 레이블은 한 글자만
+     밀려도 통째로 접힌다. 좁아지면 줄이 늘어나는 게 아니라 버튼이 안 줄어야 한다. */
+  white-space: nowrap;
   transition: transform 150ms, box-shadow 150ms, background 150ms;
 }
-.btn:hover { transform: translateY(-1px); }
+/* 리프트만 있고 색이 안 바뀌면, 프라이머리가 아닌 버튼(페이지 넘김·더 보기·
+   자료 고르기)은 1px 움직임 말고는 반응이 없다. :disabled를 뺀 이유는 눌리지
+   않는 버튼이 눌릴 것처럼 보이면 안 되기 때문이다. */
+.btn:hover:not(:disabled) { transform: translateY(-1px); background: var(--hover); }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 .btn-primary:hover {
   background: var(--primary-hover);
@@ -201,8 +245,13 @@ select { width: auto; padding: 8px 12px; }
   padding: 2px 6px 2px 14px;
   margin-top: 16px;
 }
-.search input { border: none; padding: 10px 0; }
+/* 입력은 전역 규칙에서 width:100%라, flex 안에서 "남는 자리를 전부 달라"고
+   요구한다. 둘 다 flex-shrink 기본값(1)이면 그 압력이 옆 버튼까지 눌러 버튼이
+   글자폭 밑으로 찌그러졌다. 줄어드는 쪽은 입력 하나로 못 박고(min-width:0이
+   없으면 flex 아이템은 콘텐츠 폭 밑으로 안 줄어든다) 버튼은 제 폭을 지킨다. */
+.search input { border: none; padding: 10px 0; flex: 1 1 auto; min-width: 0; }
 .search input:focus { box-shadow: none; }
+.search .btn { flex: none; }
 .search:focus-within {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
@@ -230,11 +279,13 @@ select { width: auto; padding: 8px 12px; }
 /* ── 작업 공간 ─────────────────────────────────────────────
    왼쪽 자료 / 오른쪽 선배 질문·답변·질문 입력. 화면을 옮기지 않고
    보던 맥락에서 묻고 근거를 확인하게 하는 것이 이 배치의 목적이다. */
-main:has(.workspace) { max-width: 1080px; }
+/* 작업 공간은 화면을 넓게 쓴다 — 자료 뷰어가 커질수록 PDF를 읽기 쉽다.
+   1080px 상한이던 시절엔 넓은 모니터에서 양옆이 통째로 비었다. */
+main:has(.workspace) { max-width: min(1680px, 96vw); }
 
 .workspace {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr);
   gap: 16px;
   align-items: start;
   margin-top: 16px;
@@ -260,6 +311,41 @@ main:has(.workspace) { max-width: 1080px; }
 .workspace-side > .card:has(.conversation) { flex: 1; min-height: 0; display: flex; }
 .past-mini .card { border: none; margin-top: 8px; }
 .past-mini .caption { display: block; padding: 6px 0 0; }
+/* 접힌 선배 질문 — 기본은 한 줄. 남는 자리는 전부 대화가 쓴다. */
+.past-mini:empty { display: none; }
+.past-toggle > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.past-toggle > summary::-webkit-details-marker { display: none; }
+.past-toggle > summary::after {
+  content: "▾";
+  color: var(--muted);
+  font-size: 11px;
+  transition: transform 150ms;
+}
+.past-toggle[open] > summary::after { transform: rotate(180deg); }
+.past-toggle > summary:hover { background: var(--hover); }
+.past-toggle > summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+/* 펼쳐도 대화를 밀어내지 않는다 — 넘치면 토글 안에서 스크롤한다. */
+.past-toggle-body {
+  padding: 0 16px 12px;
+  max-height: 34vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+/* 하단 "이 수업의 질문"도 같은 토글을 쓴다. 다만 여기는 화면 높이에 묶여 있지
+   않으므로 안쪽 스크롤(34vh)을 걸지 않는다 — 펼쳤으면 다 보이는 게 맞다. */
+.class-questions-body { border-top: 1px solid var(--line); }
+.class-questions-body > p:last-child { padding: 0 16px 12px; margin: 12px 0 0; }
 .list-compact .qa-item { padding: 7px 0; }
 .list-compact .q { font-size: 14px; font-weight: 400; }
 
@@ -270,7 +356,7 @@ main:has(.workspace) { max-width: 1080px; }
   font-size: 14px;
   line-height: 1.9;
   min-height: 320px;
-  max-height: 56vh;
+  max-height: calc(100vh - 300px);
   overflow-y: auto;
   padding: 16px;
   background: var(--bg);
@@ -283,6 +369,20 @@ main:has(.workspace) { max-width: 1080px; }
   border-radius: 3px;
   padding: 1px 2px;
   box-decoration-break: clone;
+}
+/* PDF 경로는 한 장을 통째로 보여준다 — 통 안에서 굴리지 않는다.
+   ("pdf 비율 크기 맞추자 지금 스크롤링 없어야 함")
+   높이를 고정해야 fitScale이 결정적으로 계산된다. min-height가 남아 있어
+   화면이 아주 낮아도 통이 음수로 무너지지 않는다.
+   텍스트 폴백 경로는 흐르는 글이라 스크롤이 여전히 필요하다 — 안 건드린다. */
+.viewer-page-pdf {
+  height: calc(100vh - 300px);
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .viewer-pager {
   display: flex;
@@ -319,13 +419,72 @@ main:has(.workspace) { max-width: 1080px; }
 .turn .answer { margin-top: 8px; }
 .turn .caption { display: block; margin-top: 6px; }
 
+/* 근거 우선 모드 — 답 대신 자료의 그 문장을 먼저 보여준다.
+   힌트는 자료 원문이므로 답변과 달라 보여야 한다. 학생이 "이건 자료에 적힌
+   문장"임을 눈으로 구분해야 근거를 찾아 읽는다. */
+/* 대화 **아래**에 둔다. 위에 있을 때는 "오늘 대화" 제목과 첫 답변 사이를 가로질러,
+   답을 읽으러 온 눈이 매번 이 스위치를 먼저 밟았다. 이건 답을 읽고 나서 "다음부터는
+   근거부터 보자"고 정하는 설정이지 대화의 머리말이 아니다.
+   턴 목록이 자기 안에서 스크롤되므로(.conversation-turns) 아래에 둬도 밀려나지
+   않고 늘 보인다 — 질문 입력을 화면에 붙잡아 두는 것과 같은 구조다.
+   구분선을 긋는 이유: 위쪽 문답과 같은 흐름의 글로 읽히면 안 된다. 여기부터는
+   대화가 아니라 조작이다. --muted(#9C9C9C, 2.75:1)는 AA 미달이라 --ink-2를 쓴다. */
+.evidence-first {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+.evidence-first:hover { color: var(--ink); }
+/* 라벨 전체가 클릭 영역인데 포커스 링은 체크박스 15px에만 떴다 — 키보드로 오면
+   무엇이 잡혔는지 안 보인다. 링을 라벨 전체에 두른다. */
+.evidence-first:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.turn .hint {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line);
+  background: rgba(99, 102, 241, 0.05);
+  font-size: 14px;
+}
+.reveal {
+  margin-top: 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.reveal:hover { color: var(--primary-hover); }
+
 /* 수업이 끝난 뒤에만 나온다 */
+/* 요약은 줄어들지 않는다. flex: 0 1 auto였을 때 길어지면 눌려 잘렸다 —
+   대화 목록이 이미 flex:1로 남는 자리를 다 먹기 때문이다. 대신 자리를
+   절반까지만 차지하고, 넘치면 요약 안에서 스크롤한다. */
 .summary {
   border-top: 1px solid var(--line);
   padding-top: 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
 }
 .summary p { margin: 0; font-size: 14px; }
 
@@ -340,6 +499,9 @@ main:has(.workspace) { max-width: 1080px; }
   padding: 0;
   cursor: pointer;
 }
+/* 눌리는 영역은 버튼 전체인데 색이 바뀌는 건 질문 한 줄뿐이었다 — 어디까지가
+   눌리는 곳인지 화면이 말해주지 않는다. 표면을 함께 칠한다. */
+.qa-pick:hover { background: var(--hover); border-radius: 6px; }
 .qa-pick:hover .q { color: var(--primary-hover); }
 .qa-pick:focus-visible {
   outline: none;
@@ -357,4 +519,31 @@ main:has(.workspace) { max-width: 1080px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+/* ── 인터넷 검색으로 답한 답변 ─────────────────────────────
+   자료 근거(호박색 하이라이트)와 확실히 달라 보여야 한다. 시험은 교수 자료를
+   기준으로 나오는데, 둘이 같은 모양이면 학생이 자료에 없는 정의를 자료에 있는
+   것으로 알고 외운다. 인디고는 인터랙티브 전용이라 쓸 수 없어 청록으로 둔다. */
+.web-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 8px;
+}
+.chip-web { background: #D6EEF5; color: #0B5E75; }
+.source-list { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.source-list li { font-size: 12px; }
+.source-list a { color: var(--ink-2); text-decoration: underline; font-weight: 400; }
+.source-list a:hover { color: var(--primary-hover); }
+
+/* 파일명에서 주차를 읽었을 때의 안내. 오류가 아니므로 붉게 쓰지 않는다. */
+.caption.notice {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--evidence-bg);
+  color: var(--evidence-ink);
 }

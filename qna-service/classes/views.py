@@ -83,3 +83,85 @@ class CurrentSemesterView(APIView):
     def get(self, request):
         year, semester = settings.CURRENT_SEMESTER
         return Response({"year": year, "semester": semester, "week": current_week()})
+
+
+# ── 에브리타임 시간표 캡처로 수강 과목 등록하기 ─────────────
+import logging
+
+from rest_framework.parsers import FormParser, MultiPartParser
+
+from .services import timetable_scan
+
+logger = logging.getLogger(__name__)
+
+
+class TimetableScanView(APIView):
+    """시간표 캡처 한 장 → 이번 학기 수강 과목 제안.
+
+    **이미지는 저장하지 않는다.** 요청 메모리에서만 읽고 버린다. 시간표는 "이 사람이
+    어느 요일 몇 시에 어느 건물에 있는지"를 알려주는 개인정보이고, 우리가 원하는 것은
+    Enrollment 몇 줄뿐이다. 저장하지 않으면 파기 의무도 유출 위험도 생기지 않는다.
+
+    `apply=true`를 함께 보내야 실제로 등록한다. 기본은 제안만 돌려준다 — 화면이
+    보여주고 사람이 확인한 뒤 다시 부르는 흐름이다. 그리고 등록되는 것은 **시간표
+    왕복 확인을 통과하고 후보가 하나로 좁혀진 과목**뿐이다(`auto`). 나머지는 후보를
+    돌려주고 사람이 고른다.
+
+    왜 이렇게까지 조심하나: 잘못 붙은 강좌는 Enrollment를 지워도 그 아래 쌓인
+    질문·답변·자료를 데려가지 않는다. 자동 등록률은 낮아도 되고, 잘못 붙는 것은
+    0건이어야 한다.
+    """
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        image = request.FILES.get("image")
+        if image is None:
+            return Response({"detail": "시간표 캡처 이미지를 올려주세요."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if not (image.content_type or "").startswith("image/"):
+            return Response({"detail": "이미지 파일만 올릴 수 있습니다."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            scanned = timetable_scan.read_capture(image.read(), image.content_type)
+        except timetable_scan.ScanError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception:
+            # 원인을 감추면 "시간표를 못 읽는다"가 모델 장애인지 우리 버그인지 모른다.
+            logger.exception("시간표 캡처를 읽지 못했다.")
+            return Response({"detail": "시간표를 읽지 못했습니다. 잠시 뒤 다시 시도해주세요."},
+                            status=status.HTTP_502_BAD_GATEWAY)
+
+        offerings = list(current_semester_queryset())
+        applying = str(request.data.get("apply", "")).lower() in {"1", "true", "yes", "on"}
+
+        courses = []
+        for course in scanned:
+            proposal = timetable_scan.propose(course, offerings)
+            enrolled = False
+            if applying and proposal["auto"]:
+                Enrollment.objects.get_or_create(
+                    user=request.user, class_offering=proposal["candidates"][0]
+                )
+                enrolled = True
+            courses.append({
+                "read": {
+                    "name": course.name,
+                    "professor": course.professor,
+                    "room": course.room,
+                    "slots": [{"day": s.day, "start": s.start, "end": s.end} for s in course.slots],
+                },
+                "auto": proposal["auto"],
+                "enrolled": enrolled,
+                "matched_by": proposal["matched_by"],
+                # 화면이 "무엇으로 확인했는지"를 사람에게 그대로 보여준다. 여기서
+                # 참/거짓으로 접으면 "시간표가 어긋났다"와 "시간표가 없는 강좌라
+                # 확인할 방법이 없었다"가 같은 말이 되고, 확인 페이지가 사람에게
+                # 물어볼 근거를 잃는다.
+                "schedule_checked": proposal["schedule_checked"],
+                "candidates": ClassOfferingSerializer(proposal["candidates"], many=True).data,
+            })
+
+        return Response({"applied": applying, "courses": courses})

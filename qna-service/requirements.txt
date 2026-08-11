@@ -6,6 +6,11 @@ openpyxl>=3.1
 google-genai>=1.0,<2
 pypdf>=5.0
 psycopg[binary]>=3.1
+# 가입 시 세종대 재학생 확인. 세종대는 OAuth 제공자가 없어서, 학생이 준 포털 자격증명으로
+# 학교 사이트에 대신 로그인해 보는 방식이다. 2022년이 마지막 릴리스인 스크래핑
+# 라이브러리라 언제든 깨질 수 있어 import를 함수 안에 두었다 — 없어도 서버는 뜬다
+# (accounts/services/sejong_member.py). QNA_SEJONG_AUTH=0 으로 끌 수 있다.
+sejong-univ-auth>=0.3.4,<0.4
 gunicorn>=22.0
 whitenoise>=6.6
 # Windows에는 IANA 타임존 DB가 없어서 TIME_ZONE="Asia/Seoul"이 import 시점에 죽는다.

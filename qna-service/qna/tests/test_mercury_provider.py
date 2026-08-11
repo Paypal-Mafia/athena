@@ -66,8 +66,15 @@ class TestJsonSchema:
         from qna.services.answer import RESPONSE_SCHEMA
 
         converted = mercury.to_json_schema(RESPONSE_SCHEMA)
-        assert set(converted["properties"]) == {"answer", "evidence_page", "evidence_quote"}
+        # evidence_week는 크로스위크 재질문에서만 쓰이지만 **required에 있어야 한다.**
+        # call_contents가 "strict": True로 보내는데, strict 모드는 properties의 모든
+        # 키가 required에 있을 것을 요구한다 — 빠지면 이 스키마를 쓰는 요청이 통째로
+        # 400이 된다(크로스위크만이 아니라 평시 경로까지). 이전 판은 required에
+        # 없는 것을 단언해 그 깨진 모양을 규격으로 굳히고 있었다.
+        assert set(converted["properties"]) == {
+            "answer", "evidence_page", "evidence_quote", "evidence_week"}
         assert converted["properties"]["evidence_page"]["type"] == "integer"
+        assert set(converted["required"]) == set(converted["properties"])
 
 
 class TestCall:
@@ -98,6 +105,25 @@ class TestCall:
         assert fmt["type"] == "json_schema"
         assert fmt["json_schema"]["strict"] is True
         assert fmt["json_schema"]["schema"]["properties"]["evidence_quote"]["type"] == "string"
+
+    def test_스키마를_주면_그것을_보낸다(self, monkeypatch):
+        """줄 고르기 인용은 받을 것이 다르다 — 기본 스키마를 덮어쓸 자리가 있어야 한다."""
+        monkeypatch.setenv("INCEPTION_API_KEY", "test-key")
+        seen = {}
+
+        def spy(url, json=None, headers=None, timeout=None):
+            seen.update({"body": json})
+            return FakeResponse(ok_payload())
+
+        mercury.call_contents(
+            [("text", "질문")], model="mercury-2", post=spy,
+            schema={"type": "OBJECT",
+                    "properties": {"evidence_first_line": {"type": "INTEGER"}},
+                    "required": ["evidence_first_line"]})
+
+        sent = seen["body"]["response_format"]["json_schema"]["schema"]["properties"]
+        assert "evidence_first_line" in sent
+        assert "evidence_quote" not in sent, "기본 스키마가 남아 있으면 덮어쓴 게 아니다"
 
     def test_키를_Bearer로_보낸다(self, monkeypatch):
         monkeypatch.setenv("INCEPTION_API_KEY", "test-key")
