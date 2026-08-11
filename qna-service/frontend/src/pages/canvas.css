@@ -1,167 +1,11 @@
-/* 캔버스 전용 규칙. 색·간격은 styles.css의 토큰을 그대로 쓴다 —
-   캔버스라고 다른 디자인 시스템을 세우면 두 개를 유지하게 된다. */
+/* 복습 화면 전용 규칙. 색·간격은 styles.css의 토큰을 그대로 쓴다 —
+   여기라고 다른 디자인 시스템을 세우면 두 개를 유지하게 된다. */
 
-.canvas-stage {
-  position: relative;
-  /* 남은 높이를 전부 받는다. 예전에는 `calc(100vh - 112px)`로 스스로 잘랐는데
-     112 = nav 48 + dock 64에 .canvas-head(41px)가 빠져 페이지가 늘 41px
-     스크롤됐다. 이제 높이는 .canvas-shell 한 곳에서만 나뉜다 — 여기서 더할
-     숫자가 없으면 틀릴 숫자도 없다. min-height: 0이 없으면 flex 자식이
-     내용 높이 아래로 못 줄어들어 같은 넘침이 되살아난다. */
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--bg);
-  /* 끌기 중 텍스트가 선택되면 파란 덩어리가 화면을 덮는다. */
-  user-select: none;
-  touch-action: none;
-  cursor: grab;
-}
-.canvas-stage:active { cursor: grabbing; }
-
-/* transform-origin이 기본값(50% 50%)이면 zoomAt이 가정한 좌표계와 어긋나
-   커서 고정이 깨진다. 좌상단이 원점이어야 한다. */
-.canvas-world {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .canvas-world { will-change: auto; }
-}
-
-/* 슬라이드는 캔버스 위에 종이 한 장처럼 놓인다. 그림자를 정적으로 쓰는 유일한
-   자리다 — 캔버스에는 "표면"이 없어서 테두리만으로는 종이가 안 떠 보인다. */
-.slide-board {
-  position: relative;
-  background: #fff;
-  border-radius: 4px;
-  box-shadow: 0 2px 16px rgba(10, 10, 10, 0.12);
-}
-.slide-board-status { padding: 24px; margin: 0; }
-
-/* 메모지. 슬라이드(흰 종이)와 구별되어야 하므로 표면을 살짝 노랗게 둔다 —
-   포스트잇의 은유가 조작을 설명한다. 근거 상자에 쓰던 호박색과는 다른 값이다:
-   저건 "여기가 근거", 이건 "이건 내가 쓴 것". */
-.memo {
-  width: 260px;
-  padding: 12px;
-  background: #FFFDF5;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 2px 12px rgba(10, 10, 10, 0.10);
-  font-size: 14px;
-  /* 캔버스는 user-select:none인데 답변은 읽고 복사해야 한다. */
-  user-select: text;
-}
-
-.memo-input { min-height: 64px; font-size: 14px; }
-.memo-error { margin: 0 0 8px; }
-.memo-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-
-/* 한국어 산문. keep-all이 없으면 긴 질문이 음절 단위로 쪼개진다. */
-.memo-q, .memo .answer, .memo-waiting {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  line-height: 1.6;
-}
-.memo-q { margin: 0 0 8px; font-weight: 500; }
-
-/* 답이 올 자리. 최소 높이를 미리 주어 도착할 때 카드가 안 튄다. */
-.memo-answer-slot { min-height: 72px; }
-.memo-waiting { margin: 0; padding: 8px 0; }
-
-.memo-source {
-  font: inherit;
-  font-size: 12px;
-  margin-top: 8px;
-  padding: 4px 8px;
-  color: var(--ink-2);
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.memo-source:hover { background: var(--hover); color: var(--primary-hover); }
-.memo-source:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-/* 근거 없는 답의 표식. 근거 버튼(.memo-source)과 **같은 자리, 다른 모양**이어야
-   한다 — 색만 다르면 훑어보는 눈에는 같은 것으로 읽힌다. 테두리를 없애 "누를 수
-   있는 것"이 아님을 형태로 말하고, 경고가 아니므로 붉게 쓰지 않는다.
-   --ink-2는 흰 배경 5.33:1로 AA를 넘는다(--muted는 2.75:1이라 못 쓴다). */
-.memo-ungrounded {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--ink-2);
-  word-break: keep-all;
-}
-
-.dock {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 64px;
-  padding: 0 16px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  overflow-x: auto;
-}
-/* 독은 좁아지면 **가로로 굴린다**(overflow-x: auto). 그런데 flex 자식이
-   기본값대로 줄어들면 스크롤이 생기기 전에 글자가 먼저 접힌다 — 360px에서
-   "수업자료"가 수/업/자/료 네 줄이 되고 "3 / 14"가 세 줄이 됐다.
-   styles.css의 .search .btn이 "검색"→검/색으로 쪼개졌던 것과 같은 실패다.
-   줄어들지 않게 못 박아야 overflow-x가 제 일을 한다. */
-.dock > * { flex: none; }
-.dock .overline { white-space: nowrap; }
-.dock-pager .caption { white-space: nowrap; }
-.dock-weeks { display: flex; gap: 6px; }
-
-.dock-week {
-  font: inherit;
-  font-size: 12px;
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9999px;
-  background: var(--surface);
-  color: var(--ink-2);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.dock-week:hover { background: var(--hover); }
-.dock-week:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-/* 지금 보고 있는 주차. 색만으로 구별하지 않는다 — 테두리도 함께 진해진다. */
-.dock-week.is-current {
-  border-color: var(--primary);
-  color: var(--primary-hover);
-  font-weight: 600;
-}
-/* 오른쪽 묶음의 첫 항목이 남은 공간을 전부 먹는다. 뒤따르는 .dock-pager의
-   margin-left: auto는 그래서 무해하게 남는다(먹을 공간이 없다). */
-.dock-fit { margin-left: auto; }
-.dock-pager { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.dock-upload { margin: 0; cursor: pointer; }
-.dock-file {
-  position: absolute;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-}
-
-/* 화면 높이를 나누는 유일한 자리. Nav(48px)까지 이 열 안에 들어오므로 무대는
-   빼기 없이 남은 것을 받는다. dvh는 모바일 브라우저 크롬이 접힐 때 100vh가
-   화면보다 커지는 문제를 피한다 — 지원 안 하는 곳에서는 위 줄이 그대로 쓰인다. */
+/* 화면 높이를 나누는 유일한 자리. Nav(48px)까지 이 열 안에 들어오므로 아래가
+   빼기 없이 남은 것을 받는다. 예전에는 `calc(100vh - 112px)`처럼 스스로 잘랐는데
+   더할 숫자를 하나 빠뜨려 페이지가 늘 그만큼 넘쳤다 — 여기서 더할 숫자가 없으면
+   틀릴 숫자도 없다. dvh는 모바일 주소창이 접힐 때 100vh가 화면보다 커지는 문제를
+   피한다(지원 안 하는 곳에서는 위 줄이 그대로 쓰인다). */
 .canvas-shell {
   display: flex;
   flex-direction: column;
@@ -178,36 +22,78 @@
   flex: 1;
   min-height: 0;
 }
-.canvas-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.canvas-title { font-weight: 600; }
-.canvas-error { padding: 0 16px; }
+.canvas-error { flex: none; padding: 8px 16px 0; margin: 0; }
 
-/* ── 전 페이지 스트림 ──────────────────────────────────────
-   한 장씩 넘기던 것을 세로로 이어 놓는다. 쪽을 넘기지 않고 훑을 수 있어야
-   "어디에서 질문이 몰렸나"가 보이고, 그것이 이 화면이 하는 일이다. */
-.stream { display: flex; flex-direction: column; }
-.stream-row { display: flex; align-items: flex-start; gap: 24px; }
-.stream-num {
-  flex: none;
-  width: 44px;
-  text-align: right;
-  padding-top: 2px;
+/* ── 복습 격자 ─────────────────────────────────────────────
+   쪽이 옆으로 쌓이다 줄을 바꾼다. 세로로만 쌓으면 34쪽이 34줄이 되어 훑는 데
+   손이 아프고, 무엇이 몰렸는지도 한 화면에 안 들어온다.
+
+   팬·줌 무대를 버렸다. 무대는 슬라이드 **한 장**을 놓고 돌려 보라고 만든 것인데
+   내용이 여러 쪽 문서가 되면서 손이 기대하는 것과 어긋났다 — 휠이 확대에 잡혀
+   아래로 못 내려가고, 좌우로도 자유로워 지금 몇 쪽인지 감각을 잃었다.
+   여기서는 평범한 스크롤 통이고, 끌기는 그 통을 굴린다(CanvasPage의 DragScroll). */
+.review-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  padding: 16px;
+  /* 끌어서 굴릴 때 글자가 선택되면 파란 덩어리가 화면을 덮는다. */
+  user-select: none;
+  cursor: grab;
+}
+.review-scroll:active { cursor: grabbing; }
+
+.review-grid { display: grid; gap: 16px; align-items: start; }
+
+/* 쪽 한 칸. 버튼이다 — 눌러서 그 쪽 질문을 펼치는 것이 이 화면의 유일한 조작이라
+   키보드로도 닿아야 한다. */
+.review-cell {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  font-size: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 6px rgba(10, 10, 10, 0.06);
+}
+.review-cell:hover { border-color: var(--primary); }
+.review-cell:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.review-cell.is-open {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--hover);
+}
+.review-cell-slide { display: block; overflow: hidden; }
+/* 아직 안 그린 칸의 자리. 실제 슬라이드와 같은 높이여야 격자가 처음부터 제
+   모양이고, 그려질 때 아래 줄이 밀리지 않는다. */
+.review-cell-blank { display: block; height: 100%; background: var(--surface); }
+.review-cell-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+.review-cell-num {
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-/* 몇 건 있는지를 쪽 번호 옆에 둔다. 줌을 빼면 이 배지들이 난이도 지도가 된다. */
+.review-cell-foot .stream-count { margin-left: auto; }
+
+/* 슬라이드 한 장. 칸 안에 꽉 차게 들어가므로 여기서는 테두리·그림자를 두지
+   않는다 — 칸이 이미 종이 노릇을 한다. */
+.slide-board { position: relative; background: #fff; }
+.slide-board-status { padding: 16px; margin: 0; font-size: 12px; }
+
+/* 몇 건 있는지. 칸마다 붙은 이 배지들이 곧 난이도 지도가 된다 — 줌 아웃으로
+   밀도를 보던 것을 격자가 대신하고, 오히려 읽히면서 보인다. */
 .stream-count {
   background: var(--evidence-bg);
   color: var(--evidence-ink);
@@ -218,57 +104,74 @@
   padding: 0 6px;
   white-space: nowrap;
 }
-.stream-slide { flex: none; position: relative; }
-/* 아직 안 그린 쪽의 자리. 실제 슬라이드와 **같은 크기**여야 스크롤 길이가
-   처음부터 맞고, 그려질 때 아래 줄들이 밀리지 않는다. */
-.stream-blank {
-  width: 100%;
-  height: 100%;
+.stream-more { font-size: 12px; color: var(--ink-2); margin: 0; }
+
+/* 고른 쪽의 질문 — 그 줄 **아래**에 전폭으로 펼쳐진다. 칸 옆에 붙이면 격자가
+   무너지고, 화면 오른쪽에 패널로 내면 정작 슬라이드를 가린다. */
+.review-detail {
+  grid-column: 1 / -1;
   background: var(--surface);
-  border-radius: 4px;
-  box-shadow: 0 2px 16px rgba(10, 10, 10, 0.06);
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.stream-cards { flex: none; display: flex; flex-direction: column; gap: 8px; }
-.stream-more { font-size: 12px; color: var(--ink-2); padding-left: 2px; }
-.stream-unplaced {
+.review-detail-head { display: flex; align-items: center; gap: 8px; }
+.review-detail-cards {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.review-unplaced {
+  margin-top: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px 16px;
-  margin-left: 68px;   /* 쪽 번호 칸(44) + 간격(24) — 슬라이드와 왼쪽을 맞춘다 */
 }
 
-/* 질문 카드. 접힌 채로 서고 누르면 답이 펼쳐진다 — 답까지 늘 펼쳐 두면 한 쪽이
-   카드로 뒤덮여, 무엇이 몰렸는지 보려던 이 화면의 목적이 사라진다. */
+/* 쪽 크기 — 격자에서 "크게 보기"는 곧 "한 줄에 적게"다. 배율 슬라이더 대신
+   열 수를 고르는 이유는, 열 수가 정해져 있어야 펼침 줄을 어느 칸 뒤에 끼울지
+   셀 수 있기 때문이다. */
+.size-pick { display: flex; gap: 4px; }
+.size-pick-btn {
+  font: inherit;
+  font-size: 12px;
+  line-height: 24px;
+  padding: 0 9px;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.size-pick-btn:hover { background: var(--hover); }
+.size-pick-btn.is-current {
+  border-color: var(--primary);
+  color: var(--primary-hover);
+  font-weight: 600;
+}
+.size-pick-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* 질문 카드. 선배 카드는 **내 것이 아니다**가 형태로 읽혀야 한다 — 점선 테두리와
+   눌린 표면을 함께 쓴다. 색 하나로만 가르면 훑어보는 눈에는 같은 것으로 보인다. */
 .review-card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(10, 10, 10, 0.05);
-  /* 무대는 user-select:none인데 답변은 읽고 복사해야 한다. */
-  user-select: text;
-}
-/* 선배 카드는 **내 것이 아니다**가 형태로 읽혀야 한다. 점선 테두리와 눌린
-   표면을 함께 쓴다 — 색 하나로만 가르면 훑어보는 눈에는 같은 것으로 보인다. */
-.review-card-senior { border-style: dashed; background: #FCFCFE; }
-.review-card-head {
-  font: inherit;
-  text-align: left;
-  width: 100%;
-  background: none;
-  border: none;
   padding: 8px 10px;
-  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
+  /* 통은 user-select:none인데 답변은 읽고 복사해야 한다. */
+  user-select: text;
 }
-.review-card-head:hover { background: var(--hover); border-radius: 8px; }
-.review-card-head:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
+.review-card-senior { border-style: dashed; background: #FCFCFE; }
+.review-card-head { display: flex; flex-direction: column; gap: 3px; }
 .review-card-q {
   font-size: 12.5px;
   font-weight: 500;
@@ -278,10 +181,11 @@
 }
 .review-card-who { font-size: 10.5px; color: var(--muted); }
 .review-card-body {
-  padding: 0 10px 10px;
   border-top: 1px solid var(--line);
-  margin-top: 2px;
-  padding-top: 8px;
+  padding-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .review-card-a {
   margin: 0;
@@ -292,53 +196,11 @@
   overflow-wrap: anywhere;
 }
 
-/* 슬라이드와 메모는 world 안에서 절대배치된다. */
-.canvas-slide { position: absolute; left: 0; top: 0; cursor: crosshair; }
-.canvas-memo { position: absolute; }
-/* 레인을 낼 수 없는 화면(1024 빔 프로젝터 등)에서는 카드가 슬라이드 위에
-   얹힌다. 그때만 위로 올린다 — 평소에는 슬라이드 밖이라 겹칠 일이 없고,
-   늘 올려두면 슬라이드 옆에 선 카드가 무대 배경보다 떠 보인다. */
-.canvas-memo.is-overlay { z-index: 2; }
-.canvas-empty { position: absolute; left: 0; top: 0; }
+.canvas-empty { max-width: 420px; }
 
-/* 핀 — 학생이 찍은 자리.
-   근거 상자에 쓰던 호박색(--evidence-line)을 그대로 쓴다. 저기서 "여기가 근거"를
-   뜻하던 색이 여기서는 "여기를 가리켰다"를 뜻하고, 둘은 같은 종류의 표시다.
-   채우지 않고 테두리만 두는 것은 **가린 글자가 읽혀야 하기 때문이다** — 꽉 찬
-   점은 자기가 가리킨 글자를 덮는다.
-   지름 10px은 화면에서 눈에 걸리는 최소치이면서 한 줄(약 16px)보다 작다.
-   애니메이션·글로우 없음: 슬라이드 위에 얹히는 것이 움직이면 종이 위의 표식이
-   아니라 UI로 읽히고, 그러면 "자료를 보고 있다"는 감각이 깨진다. */
-.canvas-pin {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  /* left/top이 앵커 지점 그 자체다. 점의 중심이 거기 놓여야 한다. */
-  margin: -5px 0 0 -5px;
-  box-sizing: border-box;
-  border: 2px solid var(--evidence-line);
-  border-radius: 50%;
-  background: #fff;
-  /* 클릭은 아래 슬라이드가 받아야 한다. 핀이 가로채면 자기 핀 위에는
-     다시 못 꽂는다. */
-  pointer-events: none;
-}
-
-/* 인출선 — 어느 카드가 어느 핀인지.
-   메모가 슬라이드 오른쪽 바깥에 서므로 선이 없으면 카드가 둘 이상일 때 짝을
-   못 짓는다. 슬라이드 폭 밖으로 나가야 하니 overflow: visible이 필수다
-   (SVG 기본값 hidden이면 카드 쪽 끝이 잘린다). */
-.canvas-leaders {
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-/* 실선 1px에 투명도를 준다 — 슬라이드 위를 지나는 선이라 진하면 본문을 읽는
-   눈을 가로챈다. 이 선은 읽히려고 있는 게 아니라 짝만 알려주면 된다. */
-.canvas-leaders line {
-  stroke: var(--evidence-line);
-  stroke-width: 1;
-  opacity: 0.55;
+@media (max-width: 720px) {
+  /* 좁은 화면에서 6열은 손톱만 해진다. 열 수는 인라인 스타일이 정하므로
+     여기서 되돌린다 — 격자는 최소 폭 아래로 내려가지 않는다. */
+  .review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .review-scroll { padding: 10px; }
 }

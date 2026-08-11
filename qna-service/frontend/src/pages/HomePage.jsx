@@ -41,7 +41,13 @@ export default function HomePage() {
               {classes.map((offering) => (
                 <li key={offering.id} className="list-item class-row">
                   <div className="row between">
-                    <span className="class-name">{offering.name}</span>
+                    {/* 수업 이름 자체가 문이다. 아래 버튼 둘 중 하나를 반드시
+                        골라야 들어갈 수 있으면, 그냥 들어가고 싶은 사람에게
+                        고르라고 시키는 꼴이 된다. 이름을 누르면 수업 모드로
+                        간다 — 둘 중 자주 쓰는 쪽이고, 거기서 복습으로 한 번에
+                        건너갈 수 있다. */}
+                    <Link to={`/class/${offering.id}`} state={{ offering }}
+                          className="class-name">{offering.name}</Link>
                     <span className="chip">{offering.dept}</span>
                   </div>
                   <div className="caption">

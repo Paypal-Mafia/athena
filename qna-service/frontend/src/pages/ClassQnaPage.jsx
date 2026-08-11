@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, flattenErrors } from "../api";
 import Nav from "../Nav";
 import ConversationPanel from "./ConversationPanel";
 import MaterialViewer from "./MaterialViewer";
 import { weekFromFilename } from "./materialWeek";
+import { pathWithWeek, weekFromSearch } from "./weekParam";
 import { groupQuestionsByPage } from "./reviewCards";
 import { fetchSeniorQuestions } from "./seniorArchive";
 
@@ -29,13 +30,15 @@ export default function ClassQnaPage() {
   const location = useLocation();
   const [offering, setOffering] = useState(location.state?.offering ?? null);
   const [content, setContent] = useState("");
-  const [week, setWeek] = useState(1);
+  const [params, setParams] = useSearchParams();
+  // 주소가 주차를 들고 있다. 복습 모드에서 5주차를 보다 건너오면 여기도 5주차다.
+  const week = weekFromSearch(`?${params}`) ?? 1;
+  const setWeek = (next) => setParams({ week: String(next) }, { replace: true });
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
   const [material, setMaterial] = useState(null);
   const [viewerPage, setViewerPage] = useState(1);
-  const [spans, setSpans] = useState([]);
   const [conversation, setConversation] = useState(null);
   const [uploading, setUploading] = useState(false);
   // 파일명에서 주차를 읽어 올렸을 때, 무엇을 근거로 그랬는지 화면에 남긴다.
@@ -49,14 +52,16 @@ export default function ClassQnaPage() {
       api("GET", "/classes/mine").then((mine) =>
         setOffering(mine.find((c) => String(c.id) === id) ?? null)).catch(() => {});
     }
-    api("GET", "/semester/current").then((s) => setWeek(s.week)).catch(() => {});
+    // 주소에 주차가 있으면 그것이 이긴다 — 사람이 고른 것이 서버의 짐작보다 앞선다.
+    if (weekFromSearch(`?${params}`) === null) {
+      api("GET", "/semester/current").then((s) => setWeek(s.week)).catch(() => {});
+    }
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 주차가 바뀌면 그 주차 자료와 대화로 갈아끼운다. 근거 강조는 지난 답변의
   // 것이므로 지운다.
   useEffect(() => {
     let ignore = false;
-    setSpans([]);
     setViewerPage(1);
     api("GET", `/classes/${id}/materials/${week}`)
       .then((m) => { if (!ignore) setMaterial(m); })
@@ -111,7 +116,6 @@ export default function ClassQnaPage() {
       if (target !== week) setWeek(target);   // 주차 변경이 자료·대화를 다시 불러온다
       setMaterial(await api("GET", `/classes/${id}/materials/${target}`));
       setViewerPage(1);
-      setSpans([]);
       if (guessed) {
         setWeekNotice(`파일명에서 ${guessed}주차로 읽었어요. 아니면 주차를 바꿔 다시 올려주세요.`);
       }
@@ -123,22 +127,17 @@ export default function ClassQnaPage() {
     }
   };
 
-  /** 답변의 근거를 왼쪽 자료 위로 옮긴다.
+  /** 답변이 근거로 삼은 쪽으로 자료를 옮긴다.
    *
-   * 근거가 없으면 페이지는 그대로 두되 강조는 지운다. 앞선 답변의 강조가 남아
-   * 있으면 "자료에 없습니다"라고 답해놓고 왼쪽에 근거가 켜져 있는 꼴이 되고,
-   * 보는 사람은 그 강조를 새 답변의 근거로 읽는다.
+   * 근거가 없으면 보던 쪽을 그대로 둔다 — 자료에 없다고 답해놓고 화면이 어딘가로
+   * 움직이면, 보는 사람은 그 움직임을 "찾았다"로 읽는다.
    *
-   * 예전에는 여기서 자료를 화면 안으로 끌어왔다(scrollIntoView). 이제 자료는
-   * 늘 화면 안에 있으므로 그 일이 필요 없다.
+   * 예전에는 그 쪽의 구간까지 칠했다. 상자를 걷어낸 지금은 쪽 이동만 남는데,
+   * 답이 도착하며 왼쪽이 그 쪽으로 넘어가는 것이 "찾았다"를 보여주는 장면이고
+   * 근거 문장 자체는 답변 말풍선이 인용문으로 말한다.
    */
   const showEvidence = (question) => {
-    if (question.evidence?.page) {
-      setViewerPage(question.evidence.page);
-      setSpans(question.evidence.spans ?? []);
-    } else {
-      setSpans([]);
-    }
+    if (question.evidence?.page) setViewerPage(question.evidence.page);
   };
 
   const submit = async (event) => {
@@ -196,7 +195,8 @@ export default function ClassQnaPage() {
           </label>
           <input id="material-file" type="file" accept="application/pdf"
                  onChange={upload} disabled={uploading} />
-          <Link to={`/class/${id}/canvas`} className="classbar-link">복습 보기 ›</Link>
+          <Link to={pathWithWeek(`/class/${id}/canvas`, week)}
+                className="classbar-link">복습 보기 ›</Link>
         </div>
 
         {error && <p className="error classbar-error">{error}</p>}
@@ -219,9 +219,13 @@ export default function ClassQnaPage() {
                 </button>
               )}
             </div>
+            {/* spans를 넘기지 않는다. 자료 위에 근거 상자를 그리던 것을 걷어냈다 —
+                교수님 슬라이드 위에 얹히는 모양이 지저분했고, 근거는 답변 말풍선이
+                인용문으로 말한다. 쪽 이동은 그대로 남는다: 답이 도착하며 왼쪽이
+                그 쪽으로 넘어가는 것이 "찾았다"를 보여주는 장면이다. */}
             {material ? (
               <MaterialViewer material={material} page={viewerPage}
-                              onPageChange={setViewerPage} spans={spans} />
+                              onPageChange={setViewerPage} spans={[]} />
             ) : (
               <div className="upload">
                 <p>{week}주차 강의자료를 올리면 그 내용을 근거로 답해요.</p>

@@ -1,12 +1,12 @@
-/** 복습 화면 전체 — 읽기 전용, 전 페이지 스트림.
+/** 복습 화면 — 읽기 전용, 쪽이 격자로 펼쳐진다.
  *
- * jsdom에는 레이아웃이 없어 **카드가 화면에서 슬라이드 옆에 놓이는지는 이
- * 층에서 증명할 수 없다.** 여기서 재는 것은 배선이다 — 전 페이지가 서는가,
- * 질문이 제 쪽에 붙는가, 쓰기 조작이 정말로 없는가.
+ * jsdom에는 레이아웃이 없다. 그래서 **격자가 화면에서 실제로 몇 열로 접히는지는
+ * 이 층에서 증명할 수 없고**, 여기서 재는 것은 배선이다 — 전 쪽이 서는가, 쪽을
+ * 누르면 그 쪽 질문이 펼쳐지는가, 끌면 굴러가는가, 쓰기 조작이 정말로 없는가.
  *
- * user-event를 쓰지 않는다. 이 프로젝트에 그 패키지가 없고(다른 테스트 전부
- * fireEvent를 쓴다), 새 의존성을 금지한 전역 제약의 취지를 devDependency까지
- * 지키는 쪽을 택했다.
+ * 레이아웃이 없다는 것이 여기서는 한 걸음 더 걸린다: 칸 폭을 격자 폭에서 나눠
+ * 계산하는데 clientWidth가 언제나 0이라, 재는 척하지 않으면 슬라이드가 한 장도
+ * 안 그려진다. stubGridWidth가 그 일을 한다.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -74,18 +74,15 @@ function mockBackend({ material = MATERIAL, mine = [], seniors = [] } = {}) {
   });
 }
 
-/** 무대 크기를 잰 척한다. jsdom에는 레이아웃이 없어 clientWidth가 언제나 0이고,
- *  그것이 곧 "아직 못 쟀다" 분기라 채우지 않으면 맞추기 계산이 한 번도 안 돈다. */
-function stubStageSize(width, height) {
-  const pick = (value) => function get() {
-    return this.classList?.contains("canvas-stage") ? value : 0;
-  };
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(pick(width));
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(pick(height));
+/** 격자 폭을 잰 척한다. 이걸 안 하면 칸 폭이 0이라 슬라이드가 한 장도 안 그려진다. */
+function stubGridWidth(width) {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function get() {
+    return this.classList?.contains("review-grid") ? width : 0;
+  });
 }
 
-const renderPage = () => render(
-  <MemoryRouter initialEntries={["/class/9/canvas"]}>
+const renderPage = (entry = "/class/9/canvas") => render(
+  <MemoryRouter initialEntries={[entry]}>
     <Routes><Route path="/class/:id/canvas" element={<CanvasPage />} /></Routes>
   </MemoryRouter>,
 );
@@ -93,20 +90,22 @@ const renderPage = () => render(
 afterEach(() => vi.restoreAllMocks());
 
 describe("복습 화면", () => {
-  it("한 주차 전 페이지를 한꺼번에 늘어놓는다", async () => {
+  it("한 주차 전 쪽을 격자로 펼친다", async () => {
     // 한 장씩 넘겨서는 "어디에서 질문이 몰렸나"를 볼 수 없다 — 그게 이 화면이다.
+    stubGridWidth(1000);
     mockBackend();
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId("slide-1")).toBeInTheDocument());
-    // 쪽 번호가 1~4까지 선다. 자리는 처음부터 다 잡혀 있다.
     for (const number of [1, 2, 3, 4]) {
-      expect(screen.getByText(String(number))).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: new RegExp(`^${number}쪽`) }))
+        .toBeInTheDocument();
     }
   });
 
   it("주차를 좁혀서 질문을 불러온다", async () => {
     // 좁히지 않으면 페이지네이션 20건에 옛 질문이 묻혀 절반만 그려진다
+    stubGridWidth(1000);
     mockBackend();
     renderPage();
 
@@ -114,72 +113,105 @@ describe("복습 화면", () => {
       expect(api).toHaveBeenCalledWith("GET", "/classes/9/questions?week=5"));
   });
 
-  // ── 쓰기 조작이 없다 ───────────────────────────────────────
-
-  it("슬라이드를 눌러도 메모가 생기지 않는다", async () => {
-    // 이 화면은 읽는 화면이다. 질문은 수업 모드에서만 한다.
+  it("주소가 주차를 들고 있으면 그 주차를 연다", async () => {
+    // 수업 모드에서 5주차를 보다 건너오면 여기도 5주차여야 한다
+    stubGridWidth(1000);
     mockBackend();
-    renderPage();
-    await waitFor(() => screen.getByTestId("slide-1"));
+    renderPage("/class/9/canvas?week=9");
 
-    fireEvent.click(screen.getByTestId("slide-1"));
-
-    expect(screen.queryByRole("textbox")).toBeNull();
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith("GET", "/classes/9/materials/9"));
+    // 주소에 값이 있으면 학기 API의 짐작을 쓰지 않는다
+    expect(api).not.toHaveBeenCalledWith("GET", "/semester/current");
   });
+
+  it("보던 주차를 들고 수업 모드로 건너간다", async () => {
+    stubGridWidth(1000);
+    mockBackend();
+    renderPage("/class/9/canvas?week=9");
+
+    await waitFor(() => expect(screen.getByRole("link", { name: /수업 모드/ }))
+      .toHaveAttribute("href", "/class/9?week=9"));
+  });
+
+  // ── 쓰기 조작이 없다 ───────────────────────────────────────
 
   it("자료를 올리는 문을 두지 않는다", async () => {
     // 읽기 전용인데 쓰기 조작이 하나만 남아 있으면 여기서 무언가 만들 수 있다는
     // 오해를 만든다. 자료는 수업 모드에서 올린다.
+    stubGridWidth(1000);
     mockBackend();
     renderPage();
     await waitFor(() => screen.getByTestId("slide-1"));
 
     expect(screen.queryByText(/올리기/)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("수업 모드로 가는 문을 머리띠에 둔다", async () => {
-    mockBackend();
-    renderPage();
+  // ── 쪽을 누르면 그 쪽 질문 ─────────────────────────────────
 
-    await waitFor(() => expect(screen.getByRole("link", { name: /수업 모드/ }))
-      .toHaveAttribute("href", "/class/9"));
-  });
-
-  // ── 질문이 제 쪽에 붙는다 ──────────────────────────────────
-
-  it("질문을 근거 쪽 옆에 세우고 몇 건인지 알린다", async () => {
+  it("쪽마다 질문이 몇 건인지 알린다", async () => {
+    stubGridWidth(1000);
     mockBackend({ mine: [MY_QUESTION], seniors: [SENIOR_QUESTION] });
     renderPage();
 
-    await waitFor(() =>
-      expect(screen.getByText("피벗을 왜 중간값으로 잡아요?")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("2건")).toBeInTheDocument());
+    // 아직 아무것도 펼치지 않았다 — 격자가 질문 글자로 뒤덮이면 밀도가 안 보인다
+    expect(screen.queryByText("피벗을 왜 중간값으로 잡아요?")).toBeNull();
+  });
+
+  it("쪽을 누르면 그 쪽 질문이 펼쳐진다", async () => {
+    stubGridWidth(1000);
+    mockBackend({ mine: [MY_QUESTION], seniors: [SENIOR_QUESTION] });
+    renderPage();
+    await waitFor(() => screen.getByText("2건"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^2쪽/ }));
+
+    expect(screen.getByText("피벗을 왜 중간값으로 잡아요?")).toBeInTheDocument();
+    expect(screen.getByText("치우침이 줄어요.")).toBeInTheDocument();
     expect(screen.getByText("랜덤 피벗이면 최악이 사라지나요?")).toBeInTheDocument();
-    expect(screen.getByText("2건")).toBeInTheDocument();
   });
 
   it("선배 질문에는 어느 학기인지 적는다", async () => {
     // 표면과 글자 둘 다로 "내 것이 아니다"를 말해야 훑어보는 눈이 가른다
+    stubGridWidth(1000);
     mockBackend({ seniors: [SENIOR_QUESTION] });
     renderPage();
+    await waitFor(() => screen.getByText("1건"));
 
-    await waitFor(() =>
-      expect(screen.getByText(/선배 · 2025-2학기/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /^2쪽/ }));
+
+    expect(screen.getByText(/선배 · 2025-2학기/)).toBeInTheDocument();
   });
 
-  it("답은 접혀 있고 누르면 펼쳐진다", async () => {
-    // 답까지 늘 펼쳐 두면 한 쪽이 카드로 뒤덮여 무엇이 몰렸는지 안 보인다
+  it("같은 쪽을 다시 누르면 접힌다", async () => {
+    stubGridWidth(1000);
     mockBackend({ mine: [MY_QUESTION] });
     renderPage();
-    await waitFor(() => screen.getByText("피벗을 왜 중간값으로 잡아요?"));
+    await waitFor(() => screen.getByText("1건"));
+    fireEvent.click(screen.getByRole("button", { name: /^2쪽/ }));
 
-    expect(screen.queryByText("치우침이 줄어요.")).toBeNull();
-    fireEvent.click(screen.getByText("피벗을 왜 중간값으로 잡아요?"));
+    fireEvent.click(screen.getByRole("button", { name: /^2쪽/ }));
 
-    expect(screen.getByText("치우침이 줄어요.")).toBeInTheDocument();
+    expect(screen.queryByText("피벗을 왜 중간값으로 잡아요?")).toBeNull();
+  });
+
+  it("질문이 없는 쪽을 눌러도 그렇다고 말해준다", async () => {
+    // 아무 일도 안 일어나면 눌러본 사람은 화면이 고장난 줄 안다
+    stubGridWidth(1000);
+    mockBackend({ mine: [MY_QUESTION] });
+    renderPage();
+    await waitFor(() => screen.getByTestId("slide-1"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^3쪽/ }));
+
+    expect(screen.getByText(/아직 질문이 없어요/)).toBeInTheDocument();
   });
 
   it("자리를 못 찾은 내 질문을 버리지 않는다", async () => {
     // 버리면 물어본 적 있는 질문이 사라져, 자기가 안 물어봤다고 믿는다
+    stubGridWidth(1000);
     mockBackend({ mine: [{ ...MY_QUESTION, id: 22, content: "근거 없는 질문",
                            evidence: null }] });
     renderPage();
@@ -191,39 +223,81 @@ describe("복습 화면", () => {
 
   it("자리를 못 찾은 선배 질문은 세우지 않는다", async () => {
     // 쪽 번호로 물러나면 다른 PDF의 번호를 내 슬라이드에 붙이게 된다
+    stubGridWidth(1000);
     mockBackend({ seniors: [{ ...SENIOR_QUESTION, evidence: null }] });
     renderPage();
     await waitFor(() => screen.getByTestId("slide-1"));
 
-    expect(screen.queryByText("랜덤 피벗이면 최악이 사라지나요?")).toBeNull();
+    expect(screen.queryByText("1건")).toBeNull();
     expect(screen.queryByText(/자리를 못 찾은/)).toBeNull();
   });
 
-  // ── 카메라 ────────────────────────────────────────────────
+  // ── 끌어서 굴리기 ─────────────────────────────────────────
 
-  it("화면 맞추기로 돌아올 자리를 남긴다", async () => {
-    // 한 번 굴리면 슬라이드가 무대보다 커져 길을 잃는다. 데모 중에 복구가 안 되면 끝이다.
-    stubStageSize(1440, 747);
+  it("쪽 위에서 끌어도 화면이 굴러간다", async () => {
+    // 예전 무대는 배경에서만 끌 수 있었고, 내용이 덮은 자리에서는 그마저 안 먹었다.
+    // 읽기 전용이라 슬라이드 위에서 따로 할 일이 없으니 거기서도 끌려야 한다.
+    stubGridWidth(1000);
+    mockBackend();
+    const { container } = renderPage();
+    await waitFor(() => screen.getByTestId("slide-1"));
+    const box = container.querySelector(".review-scroll");
+    box.scrollTop = 100;
+
+    const cell = screen.getByRole("button", { name: /^1쪽/ });
+    fireEvent.pointerDown(cell, { isPrimary: true, button: 0, clientX: 50, clientY: 200,
+                                  pointerId: 1 });
+    fireEvent.pointerMove(cell, { clientX: 50, clientY: 120, pointerId: 1 });
+
+    expect(box.scrollTop).toBe(180);   // 위로 80px 끌면 80px 더 내려간다
+  });
+
+  it("끌고 나서 손을 떼면 쪽이 펼쳐지지 않는다", async () => {
+    // 끌기와 클릭이 같은 손짓이라, 삼키지 않으면 굴릴 때마다 뭔가 열린다
+    stubGridWidth(1000);
+    mockBackend({ mine: [MY_QUESTION] });
+    renderPage();
+    await waitFor(() => screen.getByText("1건"));
+
+    const cell = screen.getByRole("button", { name: /^2쪽/ });
+    fireEvent.pointerDown(cell, { isPrimary: true, button: 0, clientX: 50, clientY: 200,
+                                  pointerId: 1 });
+    fireEvent.pointerMove(cell, { clientX: 50, clientY: 120, pointerId: 1 });
+    fireEvent.pointerUp(cell, { clientX: 50, clientY: 120, pointerId: 1 });
+    fireEvent.click(cell);
+
+    expect(screen.queryByText("피벗을 왜 중간값으로 잡아요?")).toBeNull();
+  });
+
+  it("조금 움직인 것은 끌기가 아니라 누른 것이다", async () => {
+    // 손은 완벽하게 가만히 있지 못한다. 1~2px에 클릭이 죽으면 못 누르는 화면이 된다.
+    stubGridWidth(1000);
+    mockBackend({ mine: [MY_QUESTION] });
+    renderPage();
+    await waitFor(() => screen.getByText("1건"));
+
+    const cell = screen.getByRole("button", { name: /^2쪽/ });
+    fireEvent.pointerDown(cell, { isPrimary: true, button: 0, clientX: 50, clientY: 200,
+                                  pointerId: 1 });
+    fireEvent.pointerMove(cell, { clientX: 52, clientY: 198, pointerId: 1 });
+    fireEvent.pointerUp(cell, { clientX: 52, clientY: 198, pointerId: 1 });
+    fireEvent.click(cell);
+
+    expect(screen.getByText("피벗을 왜 중간값으로 잡아요?")).toBeInTheDocument();
+  });
+
+  // ── 쪽 크기 ───────────────────────────────────────────────
+
+  it("쪽 크기를 고르면 한 줄에 놓는 수가 바뀐다", async () => {
+    stubGridWidth(1000);
     mockBackend();
     const { container } = renderPage();
     await waitFor(() => screen.getByTestId("slide-1"));
 
-    const world = container.querySelector(".canvas-world");
-    let last = null;
-    const fitted = await waitFor(() => {
-      const now = world.style.transform;
-      const prev = last;
-      last = now;
-      expect(now).toContain("scale(1)");
-      expect(now).toBe(prev);
-      return now;
-    });
+    fireEvent.click(screen.getByRole("button", { name: "크게" }));
 
-    fireEvent.wheel(container.querySelector(".canvas-stage"), { deltaY: -300 });
-    expect(world.style.transform).not.toBe(fitted);
-    fireEvent.click(screen.getByRole("button", { name: /화면 맞추기/ }));
-
-    expect(world.style.transform).toBe(fitted);
+    expect(container.querySelector(".review-grid").style.gridTemplateColumns)
+      .toBe("repeat(2, minmax(0, 1fr))");
   });
 
   // ── 빈 상태 ───────────────────────────────────────────────
@@ -235,6 +309,6 @@ describe("복습 화면", () => {
     await waitFor(() =>
       expect(screen.getByText(/강의자료가 아직 없어요/)).toBeInTheDocument());
     expect(screen.getByRole("link", { name: /수업 모드로 가기/ }))
-      .toHaveAttribute("href", "/class/9");
+      .toHaveAttribute("href", "/class/9?week=5");
   });
 });
