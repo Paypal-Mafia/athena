@@ -16,7 +16,12 @@ if (typeof PointerEvent === "undefined") {
     constructor(type, params = {}) {
       super(type, params);
       this.pointerId = params.pointerId ?? 1;
-      this.isPrimary = params.isPrimary ?? true;
+      // 기본값은 PointerEventInit 스펙 그대로 false다. true로 채워주면 편하지만,
+      // isPrimary를 생략한 테스트가 생겼을 때 CanvasStage의 !isPrimary 관문이
+      // 걸러내야 할 케이스를 조용히 통과시킨다 — 게이트를 재려고 만든 폴리필이
+      // 게이트를 무력화한다. 실제 브라우저의 마우스 이벤트는 true지만, 여기서
+      // 만드는 것은 브라우저 입력이 아니라 생성자 호출이므로 생성자 기본값을 따른다.
+      this.isPrimary = params.isPrimary ?? false;
       this.pointerType = params.pointerType ?? "mouse";
     }
   };
