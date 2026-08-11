@@ -79,10 +79,13 @@ class ClassQuestionsView(APIView):
             .exclude(week=question.week))
 
         # 답변 생성이 실패해도 질문은 이미 저장됐다. Answer만 안 생긴다.
+        # asker는 학번이다. QNA_FAST_MODEL_USERS에 적힌 계정만 실험 모델을 타게
+        # 하는 데 쓰인다 — 목록이 비어 있으면 아무 영향이 없다.
         draft = generate_answer(offering, question.content, question.week, pages,
                                 history, verify_pages=verify_pages,
                                 anchor=question.anchor,
-                                cross_materials=cross_materials)
+                                cross_materials=cross_materials,
+                                asker=request.user.username)
         if draft:
             Answer.objects.create(
                 question=question,

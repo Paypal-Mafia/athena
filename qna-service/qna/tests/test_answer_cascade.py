@@ -18,6 +18,8 @@ Mercury가 못하는 건 "글자 그대로 옮기기" 하나뿐이고, 그게 �
 **근거를 주장하지 않은 답은 되묻지 않는다.** "자료에 없습니다"는 실패가 아니라
 옳은 거절이고, 함정 질문에서 두 모델 모두 100%다. 되물으면 비용만 든다.
 """
+import json
+
 import pytest
 
 from qna.services.answer import cascade
@@ -219,3 +221,93 @@ class TestCascadeModels:
         monkeypatch.setenv("QNA_MODEL", "gemini-3.1-flash-lite")
 
         assert cascade_models() == ["gemini-3.1-flash-lite"]
+
+
+class TestFastModelWhitelist:
+    """빠른 모델을 일부 계정에만 열어둔다. 데모에서 발표자만 실험 경로를 쓰려는 것."""
+
+    @pytest.fixture(autouse=True)
+    def _cascade_on(self, monkeypatch):
+        monkeypatch.setenv("QNA_FAST_MODEL", "mercury-2")
+        monkeypatch.setenv("QNA_MODEL", "gemini-3.1-flash-lite")
+
+    def test_목록이_비면_전원_적용이다(self, monkeypatch):
+        """**이 기본값이 중요하다.** 반대로 두면 목록을 안 채운 상태에서 캐스케이드가
+        조용히 꺼지고, 켠 줄 알았는데 안 빨라지는 이유를 한참 찾게 된다."""
+        from qna.services.answer import cascade_models
+
+        monkeypatch.delenv("QNA_FAST_MODEL_USERS", raising=False)
+
+        assert cascade_models("18011234") == ["mercury-2", "gemini-3.1-flash-lite"]
+        assert cascade_models() == ["mercury-2", "gemini-3.1-flash-lite"]
+
+    def test_목록에_있으면_빠른_모델을_탄다(self, monkeypatch):
+        from qna.services.answer import cascade_models
+
+        monkeypatch.setenv("QNA_FAST_MODEL_USERS", "18011234, 19012345")
+
+        assert cascade_models("18011234") == ["mercury-2", "gemini-3.1-flash-lite"]
+        assert cascade_models("19012345") == ["mercury-2", "gemini-3.1-flash-lite"]
+
+    def test_목록에_없으면_기본_모델만_쓴다(self, monkeypatch):
+        from qna.services.answer import cascade_models
+
+        monkeypatch.setenv("QNA_FAST_MODEL_USERS", "18011234")
+
+        assert cascade_models("20009999") == ["gemini-3.1-flash-lite"]
+
+    def test_목록이_있는데_누군지_모르면_허용하지_않는다(self, monkeypatch):
+        """익명·배치 호출. 명시적으로 아는 사람에게만 주는 것이 이 기능의 요점이다."""
+        from qna.services.answer import cascade_models
+
+        monkeypatch.setenv("QNA_FAST_MODEL_USERS", "18011234")
+
+        assert cascade_models() == ["gemini-3.1-flash-lite"]
+        assert cascade_models("") == ["gemini-3.1-flash-lite"]
+
+    def test_허용되지_않으면_INCEPTION_키를_요구하지_않는다(self, offering, monkeypatch):
+        """빠른 모델을 목록에서 걸러내는 것만으로 check_credentials까지 따라온다.
+
+        키가 없는 채로 목록 밖 계정이 물으면, 예전에는 캐스케이드가 켜져 있다는
+        이유만으로 답변 자체가 안 만들어졌다(check_credentials가 전 모델을 검사한다).
+        """
+        from qna.services import answer as answer_service
+
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        monkeypatch.delenv("INCEPTION_API_KEY", raising=False)
+        monkeypatch.setenv("QNA_FAST_MODEL_USERS", "18011234")
+        monkeypatch.setattr(answer_service, "_call_model",
+                            lambda prompt, model=None: json.dumps(
+                                {"answer": "그렇습니다.", "evidence_page": 0,
+                                 "evidence_quote": ""}, ensure_ascii=False))
+
+        assert answer_service.generate_answer(offering, "질문", 5,
+                                              allow_web=False,
+                                              asker="20009999") is not None
+
+    def test_제품_경로가_학번을_넘긴다(self, offering, monkeypatch):
+        """cascade_models만 맞고 배선이 틀리면 소용없다."""
+        from qna.services import answer as answer_service
+
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        monkeypatch.setenv("INCEPTION_API_KEY", "test-key")
+        monkeypatch.setenv("QNA_FAST_MODEL_USERS", "18011234")
+        material = {4: "n개의 키를 저장한 힙의 높이는 O(log n)이다."}
+        tried = []
+
+        def fake(prompt, model=None):
+            tried.append(model)
+            return json.dumps({"answer": "그렇습니다.", "evidence_page": 4,
+                               "evidence_quote": "지어낸 인용문입니다"},
+                              ensure_ascii=False)
+
+        monkeypatch.setattr(answer_service, "_call_model", fake)
+
+        answer_service.generate_answer(offering, "질문", 5, pages=material,
+                                       allow_web=False, asker="18011234")
+        assert tried == ["mercury-2", "gemini-3.1-flash-lite"]
+
+        tried.clear()
+        answer_service.generate_answer(offering, "질문", 5, pages=material,
+                                       allow_web=False, asker="20009999")
+        assert tried == ["gemini-3.1-flash-lite"]

@@ -452,13 +452,46 @@ def _call_model(prompt, model=None):
 # 상세: docs/qna/2026-08-11-cascade-repeat-results.md
 
 
-def cascade_models():
+def fast_model_users():
+    """빠른 모델을 받을 학번 집합. 비어 있으면 "전원"을 뜻한다.
+
+    학번은 username이다(accounts.User 참조). 쉼표로 적고 공백은 흘린다.
+    """
+    raw = os.environ.get("QNA_FAST_MODEL_USERS", "")
+    return {part.strip() for part in raw.split(",") if part.strip()}
+
+
+def _fast_allowed(username):
+    """이 사람에게 빠른 모델을 써도 되는가.
+
+    **목록이 비어 있으면 전원 허용이다.** 반대로 두면(목록이 비면 아무도 허용
+    안 함) 목록을 안 채운 상태에서 캐스케이드가 조용히 꺼지고, 켠 줄 알았는데
+    안 빨라지는 이유를 한참 찾게 된다. 기존 동작 보존이 기본값이어야 한다.
+
+    목록이 있는데 username이 없으면(익명·배치 작업) 허용하지 않는다 — 명시적으로
+    누구인지 아는 사람에게만 주는 것이 이 기능의 요점이다.
+    """
+    allowed = fast_model_users()
+    if not allowed:
+        return True
+    return bool(username) and username in allowed
+
+
+def cascade_models(username=None):
     """시도할 모델 순서. 환경변수가 정한다 — 코드를 고치지 않고 실험한다.
 
     QNA_FAST_MODEL을 비워두면 지금까지처럼 기본 모델 하나만 쓴다.
+
+    QNA_FAST_MODEL_USERS에 학번을 적어두면 **그 사람들만** 빠른 모델을 탄다.
+    데모에서 발표자만 실험 경로를 쓰고 학생·심사위원은 검증된 경로에 두려는
+    것이다. 허용되지 않으면 빠른 모델이 애초에 없는 것처럼 굴어야 한다 — 목록만
+    걸러내고 나머지는 그대로 두면 check_credentials까지 자동으로 따라온다.
+    허용되지 않은 사람에게 INCEPTION_API_KEY를 요구하지 않는 것이 그 효과다.
     """
     careful = os.environ.get("QNA_MODEL", DEFAULT_MODEL)
     fast = os.environ.get("QNA_FAST_MODEL")
+    if not _fast_allowed(username):
+        fast = None
     return [fast, careful] if fast and fast != careful else [careful]
 
 
@@ -562,7 +595,7 @@ def _ask_once(class_offering, question_text, week, pages, history, model, anchor
 
 def generate_answer(class_offering, question_text, week, pages=None, history=None,
                     verify_pages=None, allow_web=True, anchor=None,
-                    cross_materials=None):
+                    cross_materials=None, asker=None):
     """{"content", "evidence_week", "evidence_page", "evidence_quote", "source",
     "web_sources"} 또는 None.
 
@@ -576,6 +609,10 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     되찾아지지 않을 때만 기본 모델로 되묻는다. 지정하지 않으면 지금까지처럼
     한 번만 부른다.
 
+    asker는 질문한 사람의 학번(username)이다. QNA_FAST_MODEL_USERS로 캐스케이드를
+    일부 계정에만 열어둘 때 쓴다 — **모델 객체가 아니라 문자열을 받는다.** 이
+    모듈이 Django 모델을 알게 되면 평가 커맨드·테스트가 DB 없이 못 돈다.
+
     자료에서 근거를 못 찾으면 **먼저 다른 주차를 뒤지고**(cross_materials), 그
     다음에 인터넷 검색으로 넘어간다. 순서가 바뀌면 자료에 있는 답을 웹에서
     가져오게 되는데, 시험은 교수 자료에서 나온다.
@@ -588,7 +625,7 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
     LLM 호출 실패는 예외를 밖으로 던지지 않는다. 프롬프트 구성 단계의 오류는
     호출부 버그이므로 그대로 전파된다 — LLM 장애로 위장되면 디버깅이 안 된다.
     """
-    models = cascade_models()
+    models = cascade_models(asker)
     try:
         for model in models:
             check_credentials(model)
@@ -620,8 +657,11 @@ def generate_answer(class_offering, question_text, week, pages=None, history=Non
         hits = search_pages(cross_materials, f"{question_text}\n{_anchor_text(anchor)}",
                             k=CROSS_WEEK_PAGES, exclude_week=week)
         if hits:
+            # careful 모델로 고정한다. models[-1]이 그것이다 — cascade_models()를
+            # 다시 부르면 같은 요청 안에서 두 번 환경변수를 읽게 되고, asker를
+            # 넘기는 것을 잊기 쉬운 자리가 하나 더 생긴다.
             cross = _ask_once(class_offering, question_text, week, pages, history,
-                              cascade_models()[-1], anchor, hits)
+                              models[-1], anchor, hits)
             accepted = _accept_cross(cross, hits, cross_materials)
             if accepted:
                 logger.info("다른 주차에서 근거를 찾았다: %s주차 p.%s",
