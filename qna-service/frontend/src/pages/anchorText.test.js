@@ -80,6 +80,22 @@ describe("anchorTextAt", () => {
     expect(text).toContain("그래서 무엇을 쓰는가");
   });
 
+  it("위아래 이웃이 다 있으면 아래를 먼저 붙인다", () => {
+    // 슬라이드는 제목 아래에 내용이 온다 — 제목을 찍었을 때 필요한 건 위가 아니라
+    // 아래다. 이웃이 한쪽뿐인 픽스처로는 "아래 먼저"와 "있는 쪽 아무거나"가
+    // 구분되지 않아, 우선순위가 뒤집혀도 안 잡힌다. 이 케이스가 그 자리를 막는다.
+    const stacked = itemRects([
+      item("앞 장 요약", 40, 92, 80),
+      item("정리", 40, 112, 30),
+      item("그래서 우선순위 큐를 어디에 쓰는가", 40, 132, 200),
+    ], VIEWPORT);
+
+    const text = anchorTextAt(stacked, { x: 45, y: 105 });
+
+    expect(text).toContain("그래서 우선순위 큐를 어디에 쓰는가");
+    expect(text).not.toContain("앞 장 요약");
+  });
+
   it("길면 자른다", () => {
     const long = itemRects([item("가".repeat(900), 0, 112, 800)], VIEWPORT);
 
