@@ -4,7 +4,6 @@
 // 아예 로드되지 않으므로 three가 테스트·앱 번들에 얹히지 않는다.
 import {
   AmbientLight,
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   DirectionalLight,
@@ -21,7 +20,9 @@ import {
   WebGLRenderer,
 } from "three";
 
-const GOLD = 0xf2c74e; // landing.css --l-gold와 같은 값 — 색은 하나다
+// landing.css --l-gold(#A16207, 앱의 --evidence-line)와 같은 값 — 색은 하나다.
+// 라이트 지면 위 금속은 밝은 금보다 브론즈가 형태를 지킨다.
+const GOLD = 0xa16207;
 
 export function mountHeroScene(el) {
   let renderer;
@@ -75,8 +76,7 @@ export function mountHeroScene(el) {
       color: GOLD,
       size: 0.035,
       transparent: true,
-      opacity: 0.65,
-      blending: AdditiveBlending,
+      opacity: 0.45, // 라이트 지면 — additive 블렌딩은 하얗게 날아가서 뺐다
       depthWrite: false,
     }),
   );
