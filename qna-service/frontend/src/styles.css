@@ -233,6 +233,31 @@ select { width: auto; padding: 8px 12px; }
 }
 .chip-success { background: var(--success-bg); color: var(--success-ink); }
 .chip-warning { background: var(--warning-bg); color: var(--warning-ink); }
+/* 지금 수업 중 — 어느 진입을 앞세울지를 이 배지 하나가 말한다. 색만으로
+   구분하지 않도록 글자로도 "지금 수업 중"이라고 적는다. */
+.chip-now { background: var(--success-bg); color: var(--success-ink); font-weight: 600; }
+
+/* 눈으로는 안 보이고 스크린리더에는 읽히는 라벨 */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* 수업 한 줄 — 들어가는 문이 둘이라 줄 전체가 링크였던 때와 구조가 다르다.
+   줄 전체를 hover로 칠하면 누를 수 있는 것처럼 보이는데 이제 아니다. */
+.class-row { display: flex; flex-direction: column; gap: 4px; }
+.class-row:hover { background: none; }
+.class-name { font-weight: 500; }
+.class-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.class-actions .chip-now { margin-right: auto; }
 
 /* 검색 바 — 12px 라운드 */
 .search {
@@ -281,38 +306,99 @@ select { width: auto; padding: 8px 12px; }
    보던 맥락에서 묻고 근거를 확인하게 하는 것이 이 배치의 목적이다. */
 /* 작업 공간은 화면을 넓게 쓴다 — 자료 뷰어가 커질수록 PDF를 읽기 쉽다.
    1080px 상한이던 시절엔 넓은 모니터에서 양옆이 통째로 비었다. */
-main:has(.workspace) { max-width: min(1680px, 96vw); }
+/* 수업용 화면은 **스크롤이 없다.** 수업 중에 쓰는 화면이라 무엇을 찾으러
+   굴릴 시간이 없다. 화면 높이를 통째로 나눠 쓰고, 늘어나는 것은 대화 목록
+   안에서만 굴린다.
+
+   100vh가 아니라 100dvh다. 모바일 브라우저는 주소창 높이를 100vh에 넣지
+   않아서, 100vh로 잡으면 아래 끝(=질문 입력)이 주소창에 잘린다.
+
+   높이를 뺄셈으로 맞추지 않는다(nav 48 + 머리띠 40 …). 그 산수는 머리띠에
+   한 줄이 늘거나 에러 문구가 뜨는 순간 틀리고, 캔버스 화면이 정확히 그렇게
+   37px 넘쳐 있었다. flex가 남는 자리를 재게 둔다. */
+.workspace-main {
+  max-width: min(1680px, 96vw);
+  height: calc(100dvh - 48px);   /* 48px = Nav */
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── 머리띠 ────────────────────────────────────────────────
+   수업 정보와 조작이 한 줄에 모인다. 예전에는 빵가루·제목·메타가 세 줄
+   (약 80px)이었고 그 높이가 질문 입력을 화면 밖으로 밀어내고 있었다. */
+.classbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  /* 좁아지면 가로로 굴린다. 자식이 기본값대로 줄어들면 스크롤이 생기기 전에
+     글자가 먼저 접혀 "복습 보기"가 복/습/보/기가 된다 — 하단 독에서 겪은 것과
+     같은 실패다(canvas.css의 .dock 주석). */
+  overflow-x: auto;
+}
+.classbar > * { flex: none; }
+.classbar-back {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink-2);
+  text-decoration: none;
+  padding: 0 4px;
+}
+.classbar-back:hover { color: var(--primary-hover); }
+.classbar-name { font-weight: 700; letter-spacing: -0.02em; }
+.classbar-when { color: var(--ink-2); }
+.classbar-gap { flex: 1 1 auto; min-width: 8px; }
+.classbar-week { margin: 0; }
+.classbar-week select { margin: 0; }
+.classbar-upload { margin: 0; cursor: pointer; }
+.classbar input[type="file"] {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.classbar-link {
+  color: var(--primary-hover);
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.classbar-link:hover { text-decoration: underline; }
+.classbar-error { flex: none; margin: 8px 4px 0; }
 
 .workspace {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(380px, 1fr);
   gap: 16px;
-  align-items: start;
-  margin-top: 16px;
+  align-items: stretch;
+  padding: 12px 0;
 }
 .workspace .card { margin-top: 0; }
-.workspace-material { padding: 16px; position: sticky; top: 64px; }
-
-/* 대화가 쌓여도 질문 입력은 늘 보여야 한다. 오른쪽 열을 화면 높이에 맞춰
-   고정하고, 늘어나는 것은 대화 카드 안쪽에서만 스크롤시킨다. */
-.workspace-side {
-  position: sticky;
-  top: 64px;
-  /* 스크롤 맨 위에서는 이 열이 페이지 머리말(약 200px) 아래에서 시작한다.
-     그 높이를 빼지 않으면 첫 화면에서 질문 입력이 아래로 잘려 나간다. */
-  max-height: calc(100vh - 215px);
+.workspace-material {
+  padding: 16px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  overflow: hidden;
 }
-.workspace-side > .card { padding: 16px; }
-/* 줄어드는 것은 대화 카드 하나뿐이다. 안 그러면 선배 질문과 입력까지 눌려 잘린다. */
-.workspace-side > * { flex: none; }
-.workspace-side > .card:has(.conversation) { flex: 1; min-height: 0; display: flex; }
-.past-mini .card { border: none; margin-top: 8px; }
-.past-mini .caption { display: block; padding: 6px 0 0; }
-/* 접힌 선배 질문 — 기본은 한 줄. 남는 자리는 전부 대화가 쓴다. */
-.past-mini:empty { display: none; }
+
+/* 대화가 쌓여도 질문 입력은 늘 보여야 한다. 열 전체가 화면 높이에 묶여 있고,
+   늘어나는 것은 대화 목록 안쪽뿐이다. */
+.workspace-side {
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .past-toggle > summary {
   display: flex;
   align-items: center;
@@ -350,13 +436,16 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
 .list-compact .q { font-size: 14px; font-weight: 400; }
 
 /* 자료 뷰어 — 추출 텍스트를 그리고 근거를 그 위에 칠한다 */
-.viewer { margin-top: 10px; }
+/* 남는 자리를 다 쓴다. 예전에는 화면 높이에서 머리말 높이를 빼는 방식
+   (calc(100vh - 300px))이었는데, 그 300px은 지금 없어진 빵가루·제목·메타를
+   재던 값이라 머리띠로 바뀐 뒤로는 틀린 숫자다. 뺄셈을 지우고 flex가 재게 둔다. */
+.viewer { margin-top: 10px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .viewer-page {
   white-space: pre-wrap;
   font-size: 14px;
   line-height: 1.9;
-  min-height: 320px;
-  max-height: calc(100vh - 300px);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
   background: var(--bg);
@@ -376,7 +465,9 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
    화면이 아주 낮아도 통이 음수로 무너지지 않는다.
    텍스트 폴백 경로는 흐르는 글이라 스크롤이 여전히 필요하다 — 안 건드린다. */
 .viewer-page-pdf {
-  height: calc(100vh - 300px);
+  flex: 1;
+  min-height: 0;
+  height: auto;
   max-height: none;
   overflow: hidden;
   padding: 0;
@@ -385,6 +476,7 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
   justify-content: center;
 }
 .viewer-pager {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -405,7 +497,18 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
 .upload .caption { display: block; margin-top: 14px; }
 
 /* 오늘 대화 — 턴이 쌓이므로 길어지면 안쪽에서 스크롤한다 */
-.conversation { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; width: 100%; }
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 16px 16px 0;
+}
+.conversation-head { display: flex; align-items: baseline; gap: 8px; flex: none; }
+.conversation-past { margin-left: auto; color: var(--ink-2); text-decoration: none; }
+.conversation-past:hover { color: var(--primary-hover); text-decoration: underline; }
 .conversation-turns {
   display: flex;
   flex-direction: column;
@@ -413,11 +516,122 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scroll-behavior: smooth;
 }
-.turn + .turn { border-top: 1px solid var(--line); padding-top: 12px; }
-.turn .q { font-size: 14px; }
-.turn .answer { margin-top: 8px; }
-.turn .caption { display: block; margin-top: 6px; }
+.turn { display: flex; flex-direction: column; gap: 6px; }
+.thread-tail { height: 0; }
+
+/* ── 말풍선 ────────────────────────────────────────────────
+   턴 하나가 말풍선 둘이다. 누가 한 말인지가 **자리와 표면**으로 읽혀야
+   이것이 이어지는 대화라는 사실이 화면에 나타난다. 서버는 이미 최근 6턴을
+   싣고 있는데 화면만 그걸 감추고 있었다.
+
+   학생 말풍선에 인디고를 채운다. 인디고는 인터랙티브 전용이라는 규율이
+   있지만 그건 **누를 수 있어 보이면 안 되는 것**에 대한 규율이고, 여기서
+   인디고는 "내가 한 말"이라는 화자 표시다 — 둥근 모서리 하나가 깨져 있어
+   (아래 border-bottom-right-radius) 버튼과 형태로도 구분된다. */
+.bubble {
+  max-width: 90%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.bubble-me {
+  align-self: flex-end;
+  background: var(--primary);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.bubble-ai {
+  align-self: flex-start;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.bubble-ai .answer,
+.bubble-ai .hint { margin: 0; }
+.bubble-ai .muted { margin: 0; }
+
+/* 근거는 답변의 속성이다. 예전에는 턴 전체가 버튼이라 질문을 눌러도 근거가
+   떴는데, 누르는 것과 일어나는 일이 어긋나 있었다. */
+.evidence-chip {
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 10px;
+  color: var(--evidence-ink);
+  background: var(--evidence-bg);
+  border: 1px solid var(--evidence-line);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.evidence-chip:hover { filter: brightness(0.97); }
+.evidence-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* 답을 기다리는 자리. 세우지 않으면 보낸 뒤 화면에 아무 일도 안 일어나
+   보내진 줄 모르고 다시 누른다. */
+.bubble-wait { flex-direction: row; align-items: center; gap: 5px; padding: 12px; }
+.bubble-wait .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+  animation: bubble-pulse 1.2s ease-in-out infinite;
+}
+.bubble-wait .dot:nth-child(3) { animation-delay: 0.15s; }
+.bubble-wait .dot:nth-child(4) { animation-delay: 0.3s; }
+@keyframes bubble-pulse {
+  0%, 60%, 100% { opacity: 0.3; }
+  30% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble-wait .dot { animation: none; opacity: 0.6; }
+  .conversation-turns { scroll-behavior: auto; }
+}
+
+/* ── 질문 입력 ─────────────────────────────────────────────
+   대화 아래 붙박이. 턴이 아무리 쌓여도 안 밀린다 — 밀리면 수업 중에 물어볼
+   방법이 사라진다. */
+.composer {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+}
+.composer-field {
+  flex: 1;
+  min-height: 44px;
+  max-height: 120px;
+  margin: 0;
+  font-size: 14px;
+  resize: none;
+}
+.composer-send {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.composer-send:hover:not(:disabled) { background: var(--primary-hover); }
+.composer-send:disabled { opacity: 0.45; cursor: default; }
+.composer-send:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* 근거 우선 모드 — 답 대신 자료의 그 문장을 먼저 보여준다.
    힌트는 자료 원문이므로 답변과 달라 보여야 한다. 학생이 "이건 자료에 적힌
@@ -509,12 +723,18 @@ main:has(.workspace) { max-width: min(1680px, 96vw); }
   border-radius: 6px;
 }
 
+/* 좁은 화면에서는 2열이 성립하지 않는다. 자료와 대화가 세로로 쌓이면 한 화면에
+   둘 다 넣을 수 없고, 억지로 넣으면 둘 다 못 읽는 크기가 된다.
+   **스크롤 없음은 데스크톱 폭의 약속이다** — 여기서는 페이지 스크롤에 맡긴다. */
 @media (max-width: 860px) {
+  .workspace-main { height: auto; overflow: visible; padding-bottom: 24px; }
   .workspace { grid-template-columns: 1fr; }
-  .workspace-material { position: static; }
-  /* 한 열로 쌓이면 화면 높이에 묶을 이유가 없다 — 페이지 스크롤에 맡긴다 */
-  .workspace-side { position: static; max-height: none; }
-  .conversation-turns { max-height: 60vh; }
+  .workspace-material { overflow: visible; }
+  .workspace-side { overflow: visible; }
+  .viewer-page, .viewer-page-pdf { flex: none; min-height: 320px; height: auto; }
+  .viewer-page { max-height: 60vh; }
+  .viewer-page-pdf { height: 60vh; }
+  .conversation-turns { max-height: 60vh; flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
