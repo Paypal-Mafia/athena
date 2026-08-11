@@ -58,6 +58,22 @@ class TestLoadSuite:
         with pytest.raises(ValueError, match="context"):
             load_suite(write(tmp_path, [general(kind="followup")]))
 
+    def test_함정에_요소가_있으면_거부한다(self, tmp_path):
+        """거절이 정답인 문항에 담을 요소가 있다는 건 세트가 스스로 모순인 것이다.
+        그런 문항은 충실도를 재려 들고, 잘 거절한 답이 0점을 받는다.
+        """
+        with pytest.raises(ValueError, match="expect_elements"):
+            load_suite(write(tmp_path, [general(kind="trap", expect_pages=[],
+                                                expect_elements=["가"])]))
+
+    def test_요소가_없어도_적재된다(self, tmp_path):
+        """요소 작성은 자료 접근을 요구하는 별도 작업이다. 없는 동안에도 기존
+        지표는 그대로 돌아야 한다 — 필수로 만들면 세트가 못 열린다.
+        """
+        suite = load_suite(write(tmp_path, [general()]))
+
+        assert suite["cases"][0].get("expect_elements") is None
+
 
 class TestRunSuite:
     def test_문항마다_채점_결과가_나온다(self):

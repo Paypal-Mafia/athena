@@ -299,6 +299,12 @@ def load_suite(path):
             raise ValueError(f"[{case_id}] followup인데 context가 없습니다. "
                              f"맥락 없는 후속 질문은 그냥 일반 질문입니다.")
 
+        # 거절이 정답인 문항에는 담을 요소가 없다. 있으면 충실도를 재려 들고,
+        # 잘 거절한 답이 0점을 받는다.
+        if kind == "trap" and case.get("expect_elements"):
+            raise ValueError(f"[{case_id}] 함정 문항에는 expect_elements가 "
+                             f"없어야 합니다. 거절이 정답입니다.")
+
     return data
 
 
